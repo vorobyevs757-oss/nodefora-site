@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NODEFORA</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f2;color:#13221d;font:16px/1.55 Inter,system-ui,sans-serif}a{color:inherit;text-decoration:none}a:hover{text-decoration:underline}header{background:#fff;border-bottom:1px solid #dce3de}nav,main,footer{max-width:1200px;margin:auto;padding:22px clamp(16px,4vw,48px)}nav{display:flex;gap:20px;align-items:center;flex-wrap:wrap}.brand{margin-right:auto;font-size:20px;font-weight:850;letter-spacing:.05em}.brand b{display:inline-grid;place-items:center;margin-right:8px;width:34px;height:34px;background:#087c55;color:white;border-radius:8px}a[aria-current]{color:#00704b;font-weight:700}main{min-height:78vh;padding-top:42px}h1,h2,h3,p{margin:0 0 .65em}h1{font-size:clamp(32px,6vw,68px);line-height:1.04;letter-spacing:-.05em}h2{line-height:1.15;letter-spacing:-.02em}.hero{display:grid;grid-template-columns:1.2fr 1fr;gap:36px;align-items:center;margin-bottom:42px}.hero p{max-width:450px;color:#455750}.hero aside,.journal{background:#132620;color:#effaf3;padding:24px;border-radius:16px}.hero aside a{display:block;border-top:1px solid #476056;padding:10px 0}.grid,.board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:24px}.card,.column,.row{background:white;border:1px solid #dce3de;border-radius:12px;padding:16px}.card:hover{border-color:#087c55}.card small,.muted{color:#485c52}.card h3{margin-top:8px}.team-grid{grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));margin-top:22px}.avatar{display:grid;place-items:center;width:54px;height:54px;background:#dceee3;color:#1b553c;border-radius:50%;font-weight:750}.team-projects{display:flex;flex-wrap:wrap;gap:10px}.row{margin-bottom:10px}.journal a{display:block;padding:12px 0;border-top:1px solid #476056}.btn,button{display:inline-block;border:0;border-radius:8px;background:#08754f;color:white;padding:9px 14px;font:inherit;font-weight:700;cursor:pointer}.quiet{background:#e0ebe4;color:#183f2e}label{display:grid;gap:4px;margin-bottom:12px}input,select,textarea{padding:9px;border:1px solid #aebdb4;border-radius:7px;background:white;font:inherit;color:inherit;max-width:100%}.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:16px 0}.toolbar label{margin:0}.task{display:block;width:100%;text-align:left;background:#f1f5f2;color:#18352a;margin:8px 0;font-weight:600}.task small{display:block;color:#485c52;font-weight:400}.column h3{font-size:16px}.tag{display:inline-block;background:#dceee3;color:#1b553c;padding:2px 8px;border-radius:6px;font-size:13px}dialog{width:min(560px,94vw);max-height:90vh;border:1px solid #aebdb4;border-radius:14px;padding:24px}dialog::backdrop{background:#11221db0}footer{border-top:1px solid #dce3de;color:#485c52;font-size:14px}.detail{max-width:760px}.topline{display:flex;justify-content:space-between;gap:12px;align-items:start}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #c48928;outline-offset:3px}@media(max-width:810px){.grid,.board{grid-template-columns:repeat(2,minmax(0,1fr))}.hero{grid-template-columns:1fr;gap:16px}}@media(max-width:460px){.grid,.board{grid-template-columns:1fr}nav{gap:12px}.brand{width:100%}}
+
+:root{color-scheme:dark}
+body{color:#eef8f8;background:radial-gradient(circle at 52% -18%,#17494a 0,transparent 39%),linear-gradient(180deg,#0c252a,#071519 60%);min-height:100vh}
+header{background:#0c252a;border-color:#234e53}
+nav a:not(.brand){border-radius:25px;padding:7px 12px}
+nav a[aria-current],nav a:not(.brand):hover{background:#174a45;color:#72f7d1;text-decoration:none}
+.brand b,.btn,button{background:#49eec0;color:#06372c}
+.hero{padding:clamp(16px,4vw,32px)}
+.hero,.card,.column,.row,.journal,.hero aside{background:linear-gradient(140deg,#234e53,#0b252b);border:1px solid #3e6669;border-radius:17px}
+.card:hover{border-color:#49eec0}
+.hero p,.card small,.muted,footer,.task small{color:#b8d3d5}
+.tag,.avatar,.quiet{background:#174a45;color:#a4f5e3}
+.task,input,select,textarea,dialog{background:#132d30;color:#eef8f8;border-color:#3a6563}
+footer{border-color:#234e53}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline-color:#5ae5bf}
+</style>
+<header><nav id="nav"></nav></header><main id="main"></main><footer>NODEFORA · Сергей Воробьёв</footer>
+<dialog id="editor"></dialog>
+<script src="./vendor/supabase.js"></script>
+<script>
+'use strict';
+const db=globalThis.supabase?.createClient(
+ 'https://bzpfoasmyieiuwaxevnt.supabase.co',
+ 'sb_publishable_V3qbfr4RXyp1upEKoOePPQ_pkd8i24x',
+ {auth:{detectSessionInUrl:false}}
+);
+const projects=[
+ ['testlab','TestLab','Web v3.5.0','Платформа для тестирования, опросов и командных обучающих игр.'],
+ ['telcore','TELCORE','Бета','Диспетчеризация заявок и работа выездных бригад в вебе и Android.'],
+ ['estaos','ESTAOS','1.0.0 · тестовая сборка','Управление помещениями, арендаторами и операциями бизнес-центра.'],
+ ['venueos','VenueOS','В разработке','Локальная касса и управление заведением.'],
+ ['telekompolia','Телекомполия','Концепция','Обучающий симулятор телеком-компании.'],
+ ['moteriq','MOTERIQ','Прототип','Электронная сервисная книжка для Android.']
+];
+const notes=[
+ ['estaos','ESTAOS 1.0.0','Подготовлена тестовая серверная сборка для Windows. Проверено подключение PostgreSQL.'],
+ ['testlab','TestLab Web v3.5.0','Версия, указанная для витрины. История предыдущих обновлений включает командные игры, опросы и импорт материалов Word/PDF.'],
+ ['telcore','TELCORE Crew','Исправлено закрытие карты. Диспетчер может переназначать заявки.'],
+ ['venueos','VenueOS Server','Центральный сервер выбран источником данных для касс. POS работает с локальной очередью в автономном режиме.']
+];
+let projectRoles={}, addedNotes=[], crew={}, publicTeam=[], activeMembers=[];
+let tasks=[], person=null, loading=true, loadError='';
+const allNotes=()=>[...addedNotes,...notes];
+const workProjects=projects.map(project=>project[0]);
+const states=['К работе','В работе','На проверке','Готово'];
+const statusKeys=['todo','in_progress','review','done'];
+
+function checked(result){
+ if(result.error)throw result.error;
+ return result.data;
+}
+async function refreshPublic(){
+ const [patchResult, teamResult]=await Promise.all([
+  db.from('nodefora_patch_notes').select('project_slug,version,title,body,author_name,published_at')
+    .order('published_at',{ascending:false}).limit(100),
+  db.rpc('nodefora_public_project_team')
+ ]);
+ addedNotes=checked(patchResult).map(n=>[n.project_slug,n.title,n.body,n.author_name,n.version]);
+ publicTeam=checked(teamResult);
+}
+function clearWorkspace(){
+ person=null;
+ projectRoles={};
+ tasks=[];
+ activeMembers=[];
+ crew={};
+}
+async function refreshWorkspace(userId){
+ clearWorkspace();
+ const members=checked(await db.from('nodefora_members').select('user_id,display_name,active'));
+ if(!members.some(member=>member.user_id===userId&&member.active)){
+  checked(await db.auth.signOut({scope:'local'}));
+  throw new Error('Для этой учётной записи кабинет NODEFORA закрыт.');
+ }
+ const [projectRows, participants, taskRows]=await Promise.all([
+  db.from('nodefora_projects').select('slug,lead_id'),
+  db.from('nodefora_participants').select('project_slug,user_id'),
+  db.from('nodefora_tasks').select('id,project_slug,title,description,assignee_id,status,link').order('created_at')
+ ]).then(results=>results.map(checked));
+ crew=Object.fromEntries(members.map(m=>[m.user_id,m.display_name]));
+ activeMembers=members.filter(m=>m.active);
+ projectRoles=Object.fromEntries(projectRows.map(p=>[p.slug,{lead:p.lead_id,members:[]}]));
+ for(const entry of participants)projectRoles[entry.project_slug]?.members.push(entry.user_id);
+ tasks=taskRows.map(t=>({id:t.id,project:t.project_slug,title:t.title,description:t.description,owner:t.assignee_id??'',state:statusKeys.indexOf(t.status),link:t.link,comments:[]}));
+ person=userId;
+}
+async function initialize(){
+ if(!db){loading=false;loadError='Не загрузилась библиотека подключения. Обновите страницу.';render();return}
+ try{
+  const {session}=checked(await db.auth.getSession());
+  if(session)await refreshWorkspace(session.user.id);
+ }catch(error){loadError=error.message}
+ try{await refreshPublic()}catch(error){loadError ||= 'Не удалось загрузить данные Supabase. '+error.message}
+ loading=false;
+ render();
+}
+let projectFilter='';
+const main=document.querySelector('#main'), nav=document.querySelector('#nav'), dialog=document.querySelector('#editor');
+const escapeHtml=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const projectName=id=>projects.find(p=>p[0]===id)?.[1]??'';
+const option=(value,label,current)=>'<option value="'+escapeHtml(value)+'"'+(String(value)===String(current)?' selected':'')+'>'+escapeHtml(label)+'</option>';
+const cards=items=>'<div class="grid">'+items.map(([id,name,status,description])=>'<a class="card" href="#/projects/'+id+'"><span class="tag">'+status+'</span><h3>'+name+'</h3><small>'+description+'</small></a>').join('')+'</div>';
+const noteRows=items=>items.map(([id,title,description,author,version])=>'<article class="row"><a href="#/projects/'+id+'"><h3>'+escapeHtml(title)+'</h3></a>'+(author?'<p class="muted">'+escapeHtml(version)+' · '+escapeHtml(author)+'</p>':'')+'<p style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHtml(description)+'</p></article>').join('');
+function projectTeam(id, editable=false){
+ const role=projectRoles[id]??{lead:null,members:[]};
+ const entries=publicTeam.filter(entry=>entry.project_slug===id);
+ const members=entries.filter(entry=>!entry.leads_project).map(entry=>entry.display_name);
+ const leadName=entries.find(entry=>entry.leads_project)?.display_name;
+ const lead=leadName?'Ведущий: '+leadName:'Ведущий пока не выбран';
+ const joined=role.members.includes(person);
+ const controls=editable&&person!==null?
+ '<div class="toolbar">'+(role.lead===null||role.lead===person?'<button data-project="'+id+'" data-role="lead">'+(role.lead===person?'Перестать вести':'Вести проект')+'</button>':'')+
+ '<button class="quiet" data-project="'+id+'" data-role="member" aria-pressed="'+joined+'">'+(joined?'Участвую ✓':'Участвую')+'</button><button class="quiet" data-project="'+id+'" data-role="patch">Добавить патчноут</button></div>':'';
+ return '<p class="muted">'+escapeHtml(lead)+'</p>'+(members.length?'<p class="muted">Участвуют: '+escapeHtml(members.join(', '))+'</p>':'')+controls;
+}
+function addPatch(project){
+ dialog.innerHTML='<form id="patch-form"><div class="topline"><h2>Патчноут · '+escapeHtml(projectName(project))+'</h2><button class="quiet" type="button" data-action="close" aria-label="Закрыть">×</button></div><label>Версия<input name="version" required maxlength="40"></label><label>Заголовок<input name="title" required maxlength="160"></label><label>Загрузить текст из файла<input type="file" name="source" accept=".txt,.md,text/plain,text/markdown"></label><label>Список изменений<textarea name="body" rows="7" maxlength="12000" required></textarea></label><p class="muted">Запись будет опубликована на сайте. Автор · '+escapeHtml(crew[person])+'</p><p id="patch-error" role="status"></p><button>Опубликовать</button></form>';
+ const form=dialog.querySelector('form');
+ const status=form.querySelector('#patch-error');
+ form.elements.source.onchange=async e=>{
+  const file=e.target.files[0];
+  if(!file)return;
+  if(!/\.(txt|md)$/i.test(file.name)||file.size>48000){status.textContent='Выберите TXT или MD размером до 48 КБ.';return}
+  try{
+   const value=await file.text();
+   if(e.target.files[0]!==file)return;
+   if(value.length>12000){status.textContent='Максимум 12 000 символов.';return}
+   form.elements.body.value=value;
+   status.textContent='';
+  }catch{status.textContent='Не удалось прочитать файл.'}
+ };
+ form.onsubmit=async e=>{
+  e.preventDefault();
+  const data=new FormData(form);
+  const [title,description,version]=['title','body','version'].map(key=>data.get(key).trim());
+  if(!title||!description||!version){status.textContent='Укажите версию, заголовок и список изменений.';return}
+  const button=form.querySelector('button[type="submit"],button:not([type])');
+  button.disabled=true;
+  const result=await db.from('nodefora_patch_notes').insert({project_slug:project,title,body:description,version});
+  if(result.error){status.textContent='Не удалось опубликовать. '+result.error.message;button.disabled=false;return}
+  addedNotes.unshift([project,title,description,crew[person],version]);
+  dialog.close();
+  location.hash='/projects/'+project;
+  render();
+ };
+ dialog.showModal();
+}
+
+const plans={estaos:'Проверка установщика и развёртывания на объекте.',venueos:'Подготовка кассового сценария к пилоту.',telcore:'Проверка сценариев диспетчера и Android Crew.',testlab:'Подготовка переноса данных на выделенный сервер.'};
+
+function taskTile(task){return '<button class="task" data-task="'+escapeHtml(task.id)+'">'+escapeHtml(task.title)+'<small>'+escapeHtml(projectName(task.project))+' · '+escapeHtml(crew[task.owner]??'Без исполнителя')+'</small></button>'}
+function team(route){
+ if(loading)return '<h1>Рабочий кабинет</h1><p role="status">Проверяем вход…</p>';
+ if(person===null)return '<div class="detail"><h1>Рабочий кабинет</h1><form id="login"><label>Email<input type="email" name="email" required autocomplete="username"></label><label>Пароль<input type="password" name="password" required autocomplete="current-password"></label><p role="status" id="login-status">'+escapeHtml(loadError)+'</p><button '+(!db?'disabled':'')+'>Войти</button></form></div>';
+ const mine=route[1]==='mine';
+ const board=tasks.filter(t=>(!mine||t.owner===person)&&(!projectFilter||t.project===projectFilter));
+ const activity=workProjects.map(id=>{
+   const active=tasks.filter(t=>t.project===id&&(t.state===1||t.state===2));
+   return '<div class="card"><h3><a href="#/projects/'+id+'">'+projectName(id)+'</a></h3>'+projectTeam(id,true)+ (active.map(taskTile).join('')||'<small>Активных задач нет</small>')+'</div>';
+ }).join('');
+ return '<div class="topline"><h1>Рабочий кабинет</h1><button class="quiet" data-action="logout">Выйти</button></div><p class="muted">'+escapeHtml(crew[person])+'</p><div class="toolbar"><a class="btn quiet" href="#/team">Обзор</a><a class="btn quiet" href="#/team/mine">Мои задачи</a><button data-action="new">Новая задача</button></div>'+
+ (mine?'':'<h2>Сейчас в работе</h2><div class="grid">'+activity+'</div>')+
+ '<h2>'+(mine?'Мои задачи':'Доска команды')+'</h2><label>Проект<select id="project-filter">'+option('','Все проекты',projectFilter)+workProjects.map(id=>option(id,projectName(id),projectFilter)).join('')+'</select></label><div class="board">'+states.map((state,i)=>'<section class="column"><h3>'+state+' · '+board.filter(t=>t.state===i).length+'</h3>'+board.filter(t=>t.state===i).map(taskTile).join('')+'</section>').join('')+'</div>';
+}
+function developerProjects(name){
+ return publicTeam.filter(entry=>entry.display_name===name).map(entry=>
+ '<p><a href="#/projects/'+encodeURIComponent(entry.project_slug)+'">'+escapeHtml(projectName(entry.project_slug))+' · '+(entry.leads_project?'Ведёт проект':'Участвует')+'</a></p>').join('');
+}
+function render(){
+ const route=location.hash.replace(/^#\/?/,'').split('/').filter(Boolean);
+ const links=[['projects','Проекты'],['updates','Обновления'],['plans','Планы'],['developers','Наша команда'],['team','Рабочий кабинет']];
+ nav.innerHTML='<a href="#/" class="brand"><b>N</b>NODEFORA</a>'+links.map(([id,label])=>'<a href="#/'+id+'"'+(route[0]===id?' aria-current="true"':'')+'>'+label+'</a>').join('');
+ let html;
+ switch(route[0]){
+ case 'projects':{
+  const p=projects.find(item=>item[0]===route[1]);
+  html=p?'<div class="detail"><a href="#/projects">Все проекты</a><h1>'+p[1]+'</h1><p><span class="tag">'+p[2]+'</span></p><p>'+p[3]+'</p><h2>Команда проекта</h2>'+projectTeam(p[0],true)+'<h2>Следующий этап</h2><p>'+(plans[p[0]]??(p[0]==='moteriq'?'Развитие Android-прототипа.':'Первый играбельный прототип.'))+'</p>'+ (allNotes().some(n=>n[0]===p[0])?'<h2>Обновления проекта</h2>'+noteRows(allNotes().filter(n=>n[0]===p[0])):'')+'</div>':'<h1>Проекты</h1>'+cards(projects);break;
+ }
+ case 'updates':html='<h1>Журнал обновлений</h1><label>Проект<select id="notes-filter">'+option('','Все проекты','')+projects.filter(p=>allNotes().some(n=>n[0]===p[0])).map(p=>option(p[0],p[1],'')).join('')+'</select></label><div id="notes">'+noteRows(allNotes())+'</div>';break;
+ case 'plans':html='<h1>Планы</h1>'+Object.entries(plans).map(([id,description])=>'<article class="row"><h3><a href="#/projects/'+id+'">'+projectName(id)+'</a></h3><p>'+description+'</p></article>').join('');break;
+ case 'developers':html='<h1>Наша команда</h1><p>Мы работаем втроём.</p><div class="grid team-grid">'+[...new Set(['Сергей Воробьёв',...publicTeam.map(entry=>entry.display_name)])].map((name,i)=>'<article class="card"><div class="avatar" aria-hidden="true">'+(i===0?'СВ':'●')+'</div><h3>'+escapeHtml(name)+'</h3>'+developerProjects(name)+'</article>').join('')+'</div><h2>Наши проекты</h2><div class="team-projects">'+workProjects.map(id=>'<a class="btn quiet" href="#/projects/'+id+'">'+projectName(id)+'</a>').join('')+'</div>';break;
+ case 'team':html=team(route);break;
+ default:html='<section class="hero"><div><h1>Инженерные продукты для реальных задач</h1><p>Телеком, обучение и автоматизация бизнеса.</p><a class="btn" href="#/projects">Смотреть проекты</a></div><aside><h2>Сейчас в разработке</h2>'+projects.slice(0,4).map(([id,name,status])=>'<a href="#/projects/'+id+'">'+name+' · '+status+'</a>').join('')+'</aside></section><h2>Проекты</h2>'+cards(projects.slice(0,4))+'<section class="journal"><h2>Последние обновления</h2>'+allNotes().slice(0,3).map(([id,title])=>'<a href="#/projects/'+id+'">'+escapeHtml(title)+'</a>').join('')+'<a href="#/updates">Весь журнал обновлений</a></section>';
+ }
+ main.innerHTML=html;
+}
+function edit(existing){
+ const t=existing??{project:projectFilter||workProjects[0],title:'',owner:'',state:0,comments:[]};
+ dialog.innerHTML='<form id="task-form"><div class="topline"><h2>'+ (existing?'Задача':'Новая задача')+'</h2><button class="quiet" type="button" data-action="close" aria-label="Закрыть">×</button></div><label>Название<input name="title" required maxlength="160" value="'+escapeHtml(t.title)+'"></label><label>Проект<select name="project">'+workProjects.map(id=>option(id,projectName(id),t.project)).join('')+'</select></label><label>Исполнитель<select name="owner">'+option('','Без исполнителя',t.owner)+activeMembers.map(member=>option(member.user_id,member.display_name,t.owner)).join('')+'</select></label><label>Статус<select name="state">'+states.map((n,i)=>option(i,n,t.state)).join('')+'</select></label><label>Описание<textarea name="description" maxlength="2000">'+escapeHtml(t.description)+'</textarea></label><label>Ссылка на сборку или коммит<input type="url" name="link" placeholder="https://…" pattern="https?://.+" value="'+escapeHtml(t.link)+'"></label>'+(t.link?'<p><a href="'+escapeHtml(t.link)+'" target="_blank" rel="noopener noreferrer">Открыть ссылку</a></p>':'')+
+ t.comments.map(c=>'<p class="row"><strong>'+escapeHtml(c.author)+'</strong><br>'+escapeHtml(c.text)+'</p>').join('')+
+ '<label>Добавить комментарий<textarea name="comment" maxlength="1000"></textarea></label><button>Сохранить задачу</button></form>';
+ dialog.querySelector('form').onsubmit=async e=>{
+  e.preventDefault();
+  const f=new FormData(e.currentTarget), title=f.get('title').trim();
+  if(!title){alert('Введите название задачи.');return}
+  const button=e.currentTarget.querySelector('button:not([type])');
+  button.disabled=true;
+  const payload={title,project_slug:f.get('project'),assignee_id:f.get('owner')||null,status:statusKeys[Number(f.get('state'))],description:f.get('description').trim(),link:f.get('link').trim()||null};
+  try{
+   if(existing){
+    checked(await db.from('nodefora_tasks').update(payload).eq('id',existing.id).select('id').single());
+   }else{
+    existing=checked(await db.from('nodefora_tasks').insert(payload).select('id').single());
+   }
+   const comment=f.get('comment').trim();
+   if(comment)checked(await db.from('nodefora_task_comments').insert({task_id:existing.id,body:comment}));
+  }catch(error){alert(error.message);button.disabled=false;return}
+  dialog.close();
+  try{await refreshWorkspace(person)}catch(error){alert(error.message)}
+  render();
+ };
+ dialog.showModal();
+}
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('button');
+ if(!b)return;
+ if(b.dataset.action==='close'){dialog.close();return}
+ if(person===null)return;
+ if(b.dataset.role){
+  const id=b.dataset.project;
+  if(!projects.some(project=>project[0]===id))return;
+  if(b.dataset.role==='patch'){addPatch(id);return}
+  const role=projectRoles[id]??{lead:null,members:[]};
+  b.disabled=true;
+  try{
+   if(b.dataset.role==='lead'){
+    const query=db.from('nodefora_projects').update({lead_id:role.lead===person?null:person}).eq('slug',id);
+    checked(await (role.lead===null?query.is('lead_id',null):query.eq('lead_id',person)).select('slug').single());
+   }else if(role.members.includes(person)){
+    checked(await db.from('nodefora_participants').delete().eq('project_slug',id).eq('user_id',person));
+   }else{
+    checked(await db.from('nodefora_participants').insert({project_slug:id}));
+   }
+   await Promise.all([refreshPublic(),refreshWorkspace(person)]);
+  }catch(error){alert(error.message);b.disabled=false}
+  render();
+  return;
+ }
+ if(b.dataset.action==='new')edit();
+ if(b.dataset.task){
+  const task=tasks.find(t=>t.id===b.dataset.task);
+  if(!task)return;
+  b.disabled=true;
+  try{
+   const comments=checked(await db.from('nodefora_task_comments').select('author_id,body').eq('task_id',task.id).order('created_at'));
+   edit({...task,comments:comments.map(c=>({author:crew[c.author_id]??'Участник команды',text:c.body}))});
+  }catch(error){alert(error.message)}
+  finally{b.disabled=false}
+ }
+ if(b.dataset.action==='logout'){
+  const result=await db.auth.signOut({scope:'local'});
+  if(result.error){alert(result.error.message);return}
+  clearWorkspace();
+  projectFilter='';
+  location.hash='/team';
+  render();
+ }
+});
+document.addEventListener('submit',async e=>{
+ if(e.target.id!=='login')return;
+ e.preventDefault();
+ const form=e.target;
+ const fields=new FormData(form);
+ const button=form.querySelector('button');
+ const status=form.querySelector('#login-status');
+ button.disabled=true;
+ status.textContent='Входим…';
+ try{
+  const {user}=checked(await db.auth.signInWithPassword({email:fields.get('email').trim(),password:fields.get('password')}));
+  await refreshWorkspace(user.id);
+  render();
+ }catch(error){status.textContent=error.message;button.disabled=false}
+});
+document.addEventListener('change',e=>{
+ if(e.target.id==='project-filter'){projectFilter=e.target.value;render();document.querySelector('#project-filter').focus()}
+ if(e.target.id==='notes-filter')document.querySelector('#notes').innerHTML=noteRows(allNotes().filter(n=>!e.target.value||n[0]===e.target.value));
+});
+addEventListener('hashchange',()=>{if(dialog.open)dialog.close();render();scrollTo(0,0)});
+render();
+initialize();
+</script></html>
