@@ -27,7 +27,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .inbox-trigger{animation:chat-pulse 1.7s ease-out 3}
 @keyframes chat-pulse{from{box-shadow:0 0 0 0 #57efc17a}to{box-shadow:0 0 0 12px transparent}}
 @media(prefers-reduced-motion:reduce){.inbox-trigger{animation:none}}
-</style>
+.overview-grid{align-items:start}.project-summary{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}</style>
 <header><nav id="nav"></nav></header><main id="main"></main><footer>NODEFORA · Сергей Воробьёв</footer>
 <div id="team-inbox"></div><dialog id="editor"></dialog>
 <script src="./vendor/supabase.js"></script>
@@ -264,6 +264,12 @@ function addPatch(project){
 const plans={estaos:'Проверка установщика и развёртывания на объекте.',venueos:'Подготовка кассового сценария к пилоту.',telcore:'Проверка сценариев диспетчера и Android Crew.',testlab:'Подготовка переноса данных на выделенный сервер.'};
 
 function taskTile(task){return '<button class="task" data-task="'+escapeHtml(task.id)+'">'+escapeHtml(task.title)+'<small>'+escapeHtml(projectName(task.project))+' · '+escapeHtml(crew[task.owner]??'Без исполнителя')+'</small></button>'}
+function projectSummary(description){
+ const text=String(description??'').replace(/\s+/g,' ').trim();
+ if(text.length<=110)return text;
+ const excerpt=text.slice(0,109).replace(/\s+\S*$/,'').trimEnd();
+ return (excerpt||text.slice(0,109))+'…';
+}
 function team(route){
  if(loading)return '<h1>Рабочий кабинет</h1><p role="status">Проверяем вход…</p>';
  if(person===null)return '<div class="detail"><h1>Рабочий кабинет</h1><form id="login"><label>Email<input type="email" name="email" required autocomplete="username"></label><label>Пароль<input type="password" name="password" required autocomplete="current-password"></label><p role="status" id="login-status">'+escapeHtml(loadError)+'</p><button '+(!db?'disabled':'')+'>Войти</button></form></div>';
@@ -274,8 +280,8 @@ function team(route){
  const active=id=>tasks.filter(t=>t.project===id&&(t.state===1||t.state===2)).map(taskTile).join('')||'<small>Активных задач нет</small>';
  const navigation='<div class="topline"><h1>'+heading+'</h1><button class="quiet" data-action="logout">Выйти</button></div><p>'+escapeHtml(crew[person])+'</p><div class="toolbar"><a class="btn quiet" href="#/team">Все проекты</a><a class="btn quiet" href="#/team/mine">Мои задачи</a><a class="btn quiet" href="../#/">Главная сайта</a>'+
  (project||mine?'<button data-action="new">Новая задача</button>':'<button data-action="new-project">Добавить проект</button>')+'</div>';
- if(!project&&!mine)return navigation+'<h2>Все проекты</h2><div class="grid">'+workspaceProjects.map(p=>
- '<section class="card"><h3><a href="#/team/project/'+p.slug+'">'+escapeHtml(p.name)+'</a> <span data-unread-project="'+p.slug+'"></span></h3><p>'+escapeHtml(p.description)+'</p>'+projectTeam(p.slug)+'<h4>Активные задачи</h4>'+active(p.slug)+'<a class="btn quiet" href="#/team/project/'+p.slug+'">Открыть проект</a></section>').join('')+'</div>';
+ if(!project&&!mine)return navigation+'<h2>Все проекты</h2><div class="grid overview-grid">'+workspaceProjects.map(p=>
+ '<section class="card"><h3><a href="#/team/project/'+p.slug+'">'+escapeHtml(p.name)+'</a> <span data-unread-project="'+p.slug+'"></span></h3>'+(p.description?'<p class="project-summary">'+escapeHtml(projectSummary(p.description))+'</p>':'')+projectTeam(p.slug)+'<h4>Активные задачи</h4>'+active(p.slug)+'<a class="btn quiet" href="#/team/project/'+p.slug+'">Открыть проект</a></section>').join('')+'</div>';
  const boardHtml='<div class="board">'+states.map((state,i)=>'<section class="column"><h3>'+state+'</h3>'+board.filter(t=>t.state===i).map(taskTile).join('')+'</section>').join('')+'</div>';
  return navigation+(project?
  '<p style="white-space:pre-wrap">'+escapeHtml(project.description)+'</p>'+projectTeam(project.slug,true)+
