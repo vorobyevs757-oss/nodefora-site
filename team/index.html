@@ -47,7 +47,8 @@ let projectRoles={}, addedNotes=[], crew={}, publicTeam=[], activeMembers=[];
 let tasks=[], person=null, memberRole=null, loading=true, loadError='';
 let projectStatus={}, chatProject='estaos', chatRequest=0;
 const allNotes=()=>[...addedNotes,...notes];
-const workProjects=projects.map(project=>project[0]);
+let workProjects=projects.map(project=>project[0]);
+let workspaceProjects=[];
 const states=['К работе','В работе','На проверке','Готово'];
 const statusKeys=['todo','in_progress','review','done'];
 
@@ -80,12 +81,14 @@ async function refreshWorkspace(userId){
   throw new Error('Для этой учётной записи кабинет NODEFORA закрыт.');
  }
  const [projectRows, participants, taskRows]=await Promise.all([
-  db.from('nodefora_projects').select('slug,lead_id'),
+  db.from('nodefora_projects').select('slug,name,lead_id,description,show_on_home').order('name'),
   db.from('nodefora_participants').select('project_slug,user_id'),
   db.from('nodefora_tasks').select('id,project_slug,title,description,assignee_id,status,link').order('created_at')
  ]).then(results=>results.map(checked));
  crew=Object.fromEntries(members.map(m=>[m.user_id,m.display_name]));
  activeMembers=members.filter(m=>m.active);
+ workspaceProjects=projectRows;
+ workProjects=projectRows.map(p=>p.slug);
  projectRoles=Object.fromEntries(projectRows.map(p=>[p.slug,{lead:p.lead_id,members:[]}]));
  for(const entry of participants)projectRoles[entry.project_slug]?.members.push(entry.user_id);
  tasks=taskRows.map(t=>({id:t.id,project:t.project_slug,title:t.title,description:t.description,owner:t.assignee_id??'',state:statusKeys.indexOf(t.status),link:t.link,comments:[]}));
@@ -133,10 +136,9 @@ function statusEditor(id){
  dialog.showModal();
 }
 function chatPage(){
- return '<h2>Чат разработчиков</h2><label>Проект<select id="chat-project">'+
- workProjects.map(id=>option(id,projectName(id),chatProject)).join('')+'</select></label>'+
+ return '<section class="card"><h2>Чат проекта</h2>'+
  '<div id="chat-messages" style="max-height:460px;overflow:auto" aria-label="Сообщения"></div>'+
- '<p id="chat-error" role="status"></p><form id="chat-form"><label>Сообщение<textarea name="body" required maxlength="2000" rows="3"></textarea></label><button>Отправить</button></form>';
+ '<p id="chat-error" role="status"></p><form id="chat-form"><label>Сообщение<textarea name="body" required maxlength="2000" rows="3"></textarea></label><button>Отправить</button></form></section>';
 }
 async function refreshChat(){
  const messages=document.querySelector('#chat-messages');
@@ -157,13 +159,16 @@ async function refreshChat(){
 let projectFilter='';
 const main=document.querySelector('#main'), nav=document.querySelector('#nav'), dialog=document.querySelector('#editor');
 const escapeHtml=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const projectName=id=>projects.find(p=>p[0]===id)?.[1]??'';
+const projectName=id=>workspaceProjects.find(p=>p.slug===id)?.name??projects.find(p=>p[0]===id)?.[1]??'';
 const option=(value,label,current)=>'<option value="'+escapeHtml(value)+'"'+(String(value)===String(current)?' selected':'')+'>'+escapeHtml(label)+'</option>';
 const cards=items=>'<div class="grid">'+items.map(([id,name,status,description])=>'<a class="card" href="#/projects/'+id+'"><span class="tag">'+status+'</span><h3>'+name+'</h3><small>'+description+'</small></a>').join('')+'</div>';
 const noteRows=items=>items.map(([id,title,description,author,version])=>'<article class="row"><a href="#/projects/'+id+'"><h3>'+escapeHtml(title)+'</h3></a>'+(author?'<p class="muted">'+escapeHtml(version)+' · '+escapeHtml(author)+'</p>':'')+'<p style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHtml(description)+'</p></article>').join('');
 function projectTeam(id, editable=false){
  const role=projectRoles[id]??{lead:null,members:[]};
- const entries=publicTeam.filter(entry=>entry.project_slug===id);
+ const entries=person&&projectRoles[id]? [
+  ...(role.lead?[{display_name:crew[role.lead],leads_project:true}]:[]),
+  ...role.members.filter(user=>user!==role.lead).map(user=>({display_name:crew[user],leads_project:false}))
+ ].filter(entry=>entry.display_name):publicTeam.filter(entry=>entry.project_slug===id);
  const members=entries.filter(entry=>!entry.leads_project).map(entry=>entry.display_name);
  const leadName=entries.find(entry=>entry.leads_project)?.display_name;
  const lead=leadName?'Ведущий: '+leadName:'Ведущий пока не выбран';
@@ -213,16 +218,43 @@ function taskTile(task){return '<button class="task" data-task="'+escapeHtml(tas
 function team(route){
  if(loading)return '<h1>Рабочий кабинет</h1><p role="status">Проверяем вход…</p>';
  if(person===null)return '<div class="detail"><h1>Рабочий кабинет</h1><form id="login"><label>Email<input type="email" name="email" required autocomplete="username"></label><label>Пароль<input type="password" name="password" required autocomplete="current-password"></label><p role="status" id="login-status">'+escapeHtml(loadError)+'</p><button '+(!db?'disabled':'')+'>Войти</button></form></div>';
- const mine=route[1]==='mine', chat=route[1]==='chat';
- const board=tasks.filter(t=>(!mine||t.owner===person)&&(!projectFilter||t.project===projectFilter));
- const activity=workProjects.map(id=>{
-   const active=tasks.filter(t=>t.project===id&&(t.state===1||t.state===2));
-   return '<div class="card"><h3><a href="#/projects/'+id+'">'+projectName(id)+'</a></h3>'+projectTeam(id,true)+ (active.map(taskTile).join('')||'<small>Активных задач нет</small>')+'</div>';
- }).join('');
- return '<div class="topline"><h1>Рабочий кабинет</h1><button class="quiet" data-action="logout">Выйти</button></div><p class="muted">'+escapeHtml(crew[person])+'</p><div class="toolbar"><a class="btn quiet" href="#/team">Обзор</a><a class="btn quiet" href="#/team/mine">Мои задачи</a><a class="btn quiet" href="#/team/chat">Чат разработчиков</a><button data-action="new">Новая задача</button></div>'+
- (chat?chatPage():
- (mine?'':'<h2>Сейчас в работе</h2><div class="grid">'+activity+'</div>')+
- '<h2>'+(mine?'Мои задачи':'Доска команды')+'</h2><label>Проект<select id="project-filter">'+option('','Все проекты',projectFilter)+workProjects.map(id=>option(id,projectName(id),projectFilter)).join('')+'</select></label><div class="board">'+states.map((state,i)=>'<section class="column"><h3>'+state+' · '+board.filter(t=>t.state===i).length+'</h3>'+board.filter(t=>t.state===i).map(taskTile).join('')+'</section>').join('')+'</div>');
+ const mine=route[1]==='mine';
+ const project=route[1]==='project'?workspaceProjects.find(p=>p.slug===route[2]):null;
+ const board=tasks.filter(t=>project?t.project===project.slug:mine&&t.owner===person&&(!projectFilter||t.project===projectFilter));
+ const heading=project?escapeHtml(project.name):'Рабочий кабинет';
+ const active=id=>tasks.filter(t=>t.project===id&&(t.state===1||t.state===2)).map(taskTile).join('')||'<small>Активных задач нет</small>';
+ const navigation='<div class="topline"><h1>'+heading+'</h1><button class="quiet" data-action="logout">Выйти</button></div><p>'+escapeHtml(crew[person])+'</p><div class="toolbar"><a class="btn quiet" href="#/team">Все проекты</a><a class="btn quiet" href="#/team/mine">Мои задачи</a><a class="btn quiet" href="../#/">Главная сайта</a>'+
+ (project||mine?'<button data-action="new">Новая задача</button>':(memberRole==='owner'?'<button data-action="new-project">Добавить проект</button>':''))+'</div>';
+ if(!project&&!mine)return navigation+'<h2>Все проекты</h2><div class="grid">'+workspaceProjects.map(p=>
+ '<section class="card"><h3><a href="#/team/project/'+p.slug+'">'+escapeHtml(p.name)+'</a></h3><p>'+escapeHtml(p.description)+'</p>'+projectTeam(p.slug)+'<h4>Активные задачи</h4>'+active(p.slug)+'<a class="btn quiet" href="#/team/project/'+p.slug+'">Открыть проект</a></section>').join('')+'</div>';
+ const boardHtml='<div class="board">'+states.map((state,i)=>'<section class="column"><h3>'+state+'</h3>'+board.filter(t=>t.state===i).map(taskTile).join('')+'</section>').join('')+'</div>';
+ return navigation+(project?
+ '<p style="white-space:pre-wrap">'+escapeHtml(project.description)+'</p>'+projectTeam(project.slug,true)+
+ (memberRole==='owner'?'<button class="quiet" data-action="edit-project" data-project="'+project.slug+'">Настройки проекта</button>':'')+
+ '<h2>Активные задачи</h2>'+active(project.slug)+'<h2>Доска проекта</h2>'+boardHtml+chatPage():
+ '<h2>Мои задачи</h2><label>Проект<select id="project-filter">'+option('','Все проекты',projectFilter)+workProjects.map(id=>option(id,projectName(id),projectFilter)).join('')+'</select></label>'+boardHtml);
+}
+function editProject(project){
+ dialog.innerHTML='<form><h2>'+(project?'Настройки проекта':'Добавить проект')+'</h2>'+
+ '<label>Название<input name="name" required maxlength="100" value="'+escapeHtml(project?.name)+'"></label>'+
+ '<label>Описание<textarea name="description" maxlength="2000">'+escapeHtml(project?.description)+'</textarea></label>'+
+ '<label><span><input name="published" type="checkbox" '+(project?.show_on_home?'checked':'')+'> Показать на главной сайта</span></label>'+
+ '<p role="status"></p><div class="toolbar"><button>Сохранить</button><button type="button" class="quiet" data-action="close">Закрыть</button></div></form>';
+ const form=dialog.querySelector('form');
+ form.onsubmit=async event=>{
+  event.preventDefault();
+  const fields=new FormData(form), button=form.querySelector('button');
+  const slug=project?.slug??('project-'+crypto.randomUUID());
+  button.disabled=true;
+  try{
+   checked(await db.rpc('nodefora_save_project',{p_slug:slug,p_name:fields.get('name'),p_description:fields.get('description'),p_show:fields.has('published'),p_create:!project}));
+  }catch(error){form.querySelector('[role=status]').textContent=error.message;button.disabled=false;return}
+  dialog.close();
+  try{await Promise.all([refreshWorkspace(person),refreshPublic()])}catch(error){alert(error.message)}
+  location.hash='/team/project/'+slug;
+  render();
+ };
+ dialog.showModal();
 }
 function developerProjects(name){
  return publicTeam.filter(entry=>entry.display_name===name).map(entry=>
@@ -231,7 +263,7 @@ function developerProjects(name){
 function render(){
  const route=location.hash.replace(/^#\/?/,'').split('/').filter(Boolean);
  const links=[['projects','Проекты'],['updates','Обновления'],['plans','Планы'],['developers','Наша команда'],['team','Рабочий кабинет']];
- nav.innerHTML='<a href="#/" class="brand"><b>N</b>NODEFORA</a>'+links.map(([id,label])=>'<a href="#/'+id+'"'+(route[0]===id?' aria-current="true"':'')+'>'+label+'</a>').join('');
+ nav.innerHTML='<a href="../#/" class="brand"><b>N</b>NODEFORA</a>'+links.map(([id,label])=>'<a href="#/'+id+'"'+(route[0]===id?' aria-current="true"':'')+'>'+label+'</a>').join('');
  let html;
  switch(route[0]){
  case 'projects':{
@@ -245,10 +277,10 @@ function render(){
  default:html='<section class="hero"><div><h1>Инженерные продукты для реальных задач</h1><p>Телеком, обучение и автоматизация бизнеса.</p><a class="btn" href="#/projects">Смотреть проекты</a></div><aside><h2>Сейчас в разработке</h2>'+projects.slice(0,4).map(([id,name,status])=>'<a href="#/projects/'+id+'">'+name+' · '+status+'</a>').join('')+'</aside></section><h2>Проекты</h2>'+cards(projects.slice(0,4))+'<section class="journal"><h2>Последние обновления</h2>'+allNotes().slice(0,3).map(([id,title])=>'<a href="#/projects/'+id+'">'+escapeHtml(title)+'</a>').join('')+'<a href="#/updates">Весь журнал обновлений</a></section>';
  }
  main.innerHTML=html;
- if(route[0]==='team'&&route[1]==='chat')void refreshChat();
+ if(route[0]==='team'&&route[1]==='project'&&person){chatProject=route[2];void refreshChat()}
 }
 function edit(existing){
- const t=existing??{project:projectFilter||workProjects[0],title:'',owner:'',state:0,comments:[]};
+ const t=existing??{project:(location.hash.startsWith('#/team/project/')?location.hash.split('/')[3]:projectFilter)||workProjects[0],title:'',owner:'',state:0,comments:[]};
  dialog.innerHTML='<form id="task-form"><div class="topline"><h2>'+ (existing?'Задача':'Новая задача')+'</h2><button class="quiet" type="button" data-action="close" aria-label="Закрыть">×</button></div><label>Название<input name="title" required maxlength="160" value="'+escapeHtml(t.title)+'"></label><label>Проект<select name="project">'+workProjects.map(id=>option(id,projectName(id),t.project)).join('')+'</select></label><label>Исполнитель<select name="owner">'+option('','Без исполнителя',t.owner)+activeMembers.map(member=>option(member.user_id,member.display_name,t.owner)).join('')+'</select></label><label>Статус<select name="state">'+states.map((n,i)=>option(i,n,t.state)).join('')+'</select></label><label>Описание<textarea name="description" maxlength="2000">'+escapeHtml(t.description)+'</textarea></label><label>Ссылка на сборку или коммит<input type="url" name="link" placeholder="https://…" pattern="https?://.+" value="'+escapeHtml(t.link)+'"></label>'+(t.link?'<p><a href="'+escapeHtml(t.link)+'" target="_blank" rel="noopener noreferrer">Открыть ссылку</a></p>':'')+
  t.comments.map(c=>'<p class="row"><strong>'+escapeHtml(c.author)+'</strong><br>'+escapeHtml(c.text)+'</p>').join('')+
  '<label>Добавить комментарий<textarea name="comment" maxlength="1000"></textarea></label><button>Сохранить задачу</button></form>';
@@ -281,7 +313,7 @@ document.addEventListener('click',async e=>{
  if(person===null)return;
  if(b.dataset.role){
   const id=b.dataset.project;
-  if(!projects.some(project=>project[0]===id))return;
+  if(!workProjects.includes(id))return;
   if(b.dataset.role==='status'){statusEditor(id);return}
   if(b.dataset.role==='patch'){addPatch(id);return}
   const role=projectRoles[id]??{lead:null,members:[]};
@@ -301,6 +333,8 @@ document.addEventListener('click',async e=>{
   return;
  }
  if(b.dataset.action==='new')edit();
+ if(b.dataset.action==='new-project'&&memberRole==='owner')editProject();
+ if(b.dataset.action==='edit-project'&&memberRole==='owner'){const project=workspaceProjects.find(p=>p.slug===b.dataset.project);if(project)editProject(project)}
  if(b.dataset.task){
   const task=tasks.find(t=>t.id===b.dataset.task);
   if(!task)return;
@@ -347,6 +381,7 @@ document.addEventListener('submit',async e=>{
  try{
   const {user}=checked(await db.auth.signInWithPassword({email:fields.get('email').trim(),password:fields.get('password')}));
   await refreshWorkspace(user.id);
+  location.hash='/team';
   render();
  }catch(error){status.textContent=error.message;button.disabled=false}
 });
