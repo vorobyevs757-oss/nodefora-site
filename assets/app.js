@@ -1,7 +1,7 @@
 import {projects,updates,milestones,workItems,versionInfo,releases,formatDate} from './data.js';
 
 const root = document.getElementById('root');
-const menu = [['home','Главная','home'],['projects','Проекты','layers'],['updates','Обновления','activity'],['roadmap','Roadmap','route'],['about','Обо мне','book'],['team','Рабочий кабинет','layers']];
+const menu = [['home','Главная','home'],['projects','Проекты','layers'],['updates','Обновления','activity'],['roadmap','Roadmap','route'],['about','Наша команда','book'],['team','Рабочий кабинет','layers']];
 let activeWorkTab='done', activeRoadmap='telcore', filterProject='all', filterKind='all', searchOpen=false, noticeOpen=false, mobileOpen=false;
 const icons={
  home:'<path d="M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
@@ -35,7 +35,13 @@ const icons={
 function icon(name,size=21){return `<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${icons[name]||icons.spark}</svg>`;}
 function esc(value){return String(value??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));}
 function route(p='home',id=''){if(p==='team')return './team/#/team';return p==='home'?'#/':p==='project'?'#/projects/'+id:'#/'+p;}
-function page(){let bits=location.hash.replace(/^#\/?/,'').split('/'); if(bits[0]==='projects'&&projects.some(p=>p.id===bits[1]))return {name:'project',id:bits[1]}; return {name:['home','projects','updates','roadmap','about'].includes(bits[0])?bits[0]:'home'};}
+let ownProfile=null, profileClient=null, publicProfiles=[];
+const teamProfiles=[
+ {id:'sergey', name:'Сергей Воробьёв', role:'Основатель и разработчик NODEFORA'},
+ {id:'developer-2', name:'Владимир', previousName:'Разработчик 2', role:'Разработчик NODEFORA'},
+ {id:'developer-3', name:'Илья', previousName:'Разработчик 3', role:'Разработчик NODEFORA'}
+];
+function page(){let bits=location.hash.replace(/^#\/?/,'').split('/'); if(bits[0]==='projects'&&projects.some(p=>p.id===bits[1]))return {name:'project',id:bits[1]}; return {name:['home','projects','updates','roadmap','about'].includes(bits[0])?bits[0]:'home', profile:bits[1]};}
 function projectIcon(p,size=24){return icon(p.id==='telcore'?'radio':p.id==='testlab'?'flask':p.id==='venueos'?'store':p.id==='estaos'?'building':'game',size);}
 function header(cur){return `<header class="header"><a class="brand" href="#/" aria-label="NODEFORA, главная"><span class="brand-symbol" aria-hidden="true">N<span>◢</span></span><span><b>NODEFORA</b><small>Engineering · Software · Products</small></span></a><nav class="nav ${mobileOpen?'open':''}" aria-label="Навигация">${menu.map(([id,title,ic])=>`<a class="${cur.name===id||(cur.name==='project'&&id==='projects')?'active':''}" href="${route(id)}">${icon(ic,18)}<span>${title}</span></a>`).join('')}</nav><div class="header-tools"><button aria-label="Открыть поиск" data-action="search">${icon('search')}</button><div class="notice-wrap"><button aria-label="Последние обновления" data-action="notice">${icon('bell')}<i></i></button>${noticeOpen?`<div class="notice-pop"><strong>Последние обновления</strong>${sortedUpdates().slice(0,2).map(u=>`<p>${esc(u.title)}</p>`).join('')}<a href="#/updates">Перейти в журнал →</a></div>`:''}</div><button class="hamburger" data-action="menu" aria-label="Меню">${icon(mobileOpen?'close':'menu')}</button></div></header>`}
 function footer(){return `<footer><div class="footer-brand"><span class="brand-symbol">N</span><span><b>NODEFORA</b><small>Инженерные продукты для реальных задач</small></span></div><span>© 2026 NODEFORA · Независимые разработки</span><a href="#/about">Об основателе ${icon('arrow',15)}</a></footer>`}
@@ -70,7 +76,8 @@ async function loadPublicWorkspace(){
  const results=await Promise.allSettled([
   read('nodefora_patch_notes?select=id,project_slug,version,title,body,author_name,published_at&order=published_at.desc&limit=100'),
   read('rpc/nodefora_public_project_team'),
-  read('nodefora_project_status?select=project_slug,version,stage')
+  read('nodefora_project_status?select=project_slug,version,stage'),
+  read('rpc/nodefora_public_profiles')
  ]);
  if(results[0].status==='fulfilled')publishedNotes=results[0].value.filter(n=>projects.some(p=>p.id===n.project_slug)).map(n=>({
   id:n.id,project:n.project_slug,date:n.published_at.slice(0,10),title:n.title,text:n.body,
@@ -78,7 +85,8 @@ async function loadPublicWorkspace(){
  }));
  if(results[1].status==='fulfilled')publicTeam=results[1].value;
  if(results[2].status==='fulfilled')for(const row of results[2].value)displayStages.set(row.project_slug,row.version+' · '+row.stage);
- if(publishedNotes.length||publicTeam.length||displayStages.size)render();
+ if(results[3].status==='fulfilled')publicProfiles=results[3].value;
+ if(!document.querySelector('#profile-editor[open]'))render();
 }
 
 function home(){return `<section class="dashboard-grid"><div class="hero glass"><div class="hero-photo" aria-hidden="true"></div><div class="hero-shade"></div><div class="hero-content"><span class="kicker">НЕЗАВИСИМАЯ ЛАБОРАТОРИЯ ИНЖЕНЕРНЫХ РЕШЕНИЙ</span><h1>От идей<br>к реальным<br><em>продуктам</em></h1><p>Разработка программных продуктов, автоматизация процессов, телеком, обучение и эксперименты в единой экосистеме NODEFORA.</p><div class="hero-actions"><a class="btn primary" href="#/projects">${icon('spark',17)} Изучить проекты ${icon('arrow',16)}</a><a class="btn outline" href="#/updates">${icon('book',17)} Последние обновления</a></div></div></div><aside class="sidebar"><section class="glass status-card"><div class="section-heading compact"><h2>Статус разработки</h2><span class="live-pill">● В РАБОТЕ</span></div><div class="status-caption">${icon('activity',27)}<div><strong>${projects.length} направлений</strong><span>Развиваются независимо</span></div></div><div class="status-list">${projects.map(p=>`<a class="status-item" href="${route('project',p.id)}"><span class="status-icon ${p.accent}">${projectIcon(p,20)}</span><span><b>${esc(p.name)}</b><small>${esc(displayStages.get(p.id)??p.stage)}</small></span>${icon('right',16)}</a>`).join('')}</div></section><section class="glass activity-card"><div class="section-heading compact"><h2>${icon('code',20)} Лента разработки</h2></div><div class="activity-timeline">${sortedUpdates().slice(0,3).map(u=>`<div class="activity-entry"><time>${formatDate(u.date)}</time><strong>${esc(u.title)}</strong></div>`).join('')}</div><a class="activity-link" href="#/updates">Вся активность ${icon('arrow',17)}</a></section></aside></section><section class="section-block"><div class="section-heading"><h2>Мои продукты</h2><a href="#/projects">Все продукты ${icon('arrow',17)}</a></div><div class="project-grid">${projects.map(card).join('')}</div></section><div class="bottom-grid"><section class="glass updates-preview"><div class="section-heading compact"><h2>Последние обновления</h2><a href="#/updates">Все патч-ноты ${icon('arrow',16)}</a></div>${sortedUpdates().slice(0,4).map(updateRow).join('')}</section>${miniRoadmap()}</div>${teamOverview()}<section class="expertise">${[['code','Разработка','Программные продукты'],['layers','Автоматизация','Процессы и системы'],['radio','Телеком','Сетевая инфраструктура'],['graduation','Обучение','Инструменты знаний'],['game','Эксперименты','Игры и прототипы']].map(([ic,name,desc])=>`<div>${icon(ic,39)}<strong>${name}</strong><span>${desc}</span></div>`).join('')}</section></section>`}
@@ -93,15 +101,85 @@ const career=[
 ['СОБСТВЕННЫЕ ПРОДУКТЫ','От наблюдений — к разработке решений','Именно поэтому я начал создавать свои платформы. Не ради ещё одного красивого интерфейса, а чтобы собрать необходимые инструменты в одном месте и сделать сложные рабочие процессы понятнее — в телекоме, обучении, управлении заведениями и недвижимостью.','code']
 ];
 const philosophy=[['telcore','Не хватало актуальной информации и удобных инструментов для отчётов и работы с бригадами.','Единая система диспетчеризации, контроля и выполнения заявок.'],['testlab','Существующие решения не давали достаточно полной картины знаний специалистов.','Более содержательное тестирование и аналитика образовательных результатов.'],['venueos','Управление заведениями требует разрозненных систем с неполным набором функций.','Единая платформа для ключевых процессов заведения.'],['telekompolia','Новому поколению специалистов нужны более вовлекающие форматы обучения.','Практика и обучение через инженерный игровой симулятор.'],['estaos','Для управления бизнес-центром нужны согласованные данные о помещениях и связанных процессах.','Единое локальное пространство управления коммерческой недвижимостью.']];
-function aboutPage(){return `<section class="inner-page about-page"><div class="about-intro glass"><div><span class="kicker">СЕРГЕЙ ВОРОБЬЁВ · ОСНОВАТЕЛЬ NODEFORA</span><h1>Я видел эти задачи<br><em>по обе стороны процесса.</em></h1><p class="about-lead">Сначала — на выездах, рядом с оборудованием, кабелем и реальными неисправностями. Затем — в инженерной, организационной и офисной работе: с заявками, отчётами, бригадами и обучением специалистов. Именно этот опыт показал мне, каких инструментов на самом деле не хватает.</p><div class="about-cta"><a class="btn primary" href="#history">Мой опыт ${icon('down',17)}</a><a class="btn outline" href="#why-products">Как появились продукты ${icon('arrow',17)}</a></div></div><div class="about-intro-symbol">${icon('terminal',84)}<span>FIELD EXPERIENCE<br>→ DIGITAL PRODUCTS</span></div></div><section class="about-section" id="history"><div class="about-section-heading"><span class="kicker">01 / ПРАКТИКА И ОПЫТ</span><h2>От полевых работ до системного взгляда</h2><p>Это не перечень моих работодателей и должностей. Это опыт, из которого вырос мой подход к разработке.</p></div><div class="career-timeline">${career.map(([phase,title,desc,ic])=>`<article class="career-node glass"><div class="career-rail"><span class="career-icon">${icon(ic,20)}</span><span class="career-line"></span></div><div class="career-copy"><span class="career-year">${phase}</span><h3>${title}</h3><p>${desc}</p></div></article>`).join('')}</div></section><section class="glass philosophy" style="margin-top:35px">${icon('spark',32)}<div><span class="kicker">02 / ПОВОРОТНЫЙ МОМЕНТ</span><h2>А что, если нужные инструменты создать самому?</h2><p>В работе постоянно повторялась одна ситуация: информации не хватает, отчётность занимает слишком много времени, а разные программы решают только отдельные части задачи. Вместо того чтобы мириться с этими ограничениями, я решил проектировать собственные решения на основе того, как люди действительно работают.</p></div></section><section class="about-section" id="why-products"><div class="about-section-heading"><span class="kicker">03 / ИДЕИ, РОЖДЁННЫЕ ИЗ ПРАКТИКИ</span><h2>Пять направлений — пять задач для разработки</h2><p>TELCORE вырос из задач инженеров и бригад. TestLab — из потребности точнее понимать знания специалистов. Телекомполия — из идеи учиться через практику и игру. VenueOS — из желания объединить возможности управления заведением в одной удобной системе. ESTAOS — из задачи объединить управление коммерческой недвижимостью в локальной системе.</p></div><div class="why-grid">${philosophy.map(([id,problem,goal],i)=>{let p=projects.find(p=>p.id===id);return `<a href="${route('project',id)}" class="why-card glass ${p.accent}"><div class="why-head"><span class="why-icon">${projectIcon(p,26)}</span><span class="why-number">0${i+1}</span></div><h3>${esc(p.name)}</h3><div class="why-label">ЧЕГО НЕ ХВАТАЛО</div><p>${esc(problem)}</p><div class="why-transition">${icon('down',17)} ЧТО Я ХОЧУ СОЗДАТЬ</div><strong>${esc(goal)}</strong><span class="why-open">Подробнее о продукте ${icon('up',15)}</span></a>`}).join('')}</div></section><section class="glass philosophy">${icon('spark',32)}<div><span class="kicker">04 / ПРИНЦИП NODEFORA</span><h2>От реальной проблемы — к работающему инструменту</h2><p>Я хочу, чтобы разработки не оставались только идеями. Поэтому здесь открыто показываю выполненную работу, возможности продуктов, историю обновлений и дальнейшие планы — без выдуманных достижений и процентов готовности.</p><a class="btn primary" href="#/projects">Посмотреть проекты ${icon('arrow',17)}</a></div></section></section>`}
+function teamProfilePage(profileId){
+ const profiles=teamProfiles.map(member=>{
+  const saved=publicProfiles.find(entry=>entry.slug===member.id);
+  return saved?{...member,name:saved.display_name,bio:saved.bio}:member;
+ });
+ const profile=profiles.find(member=>member.id===profileId)??profiles[0];
+ const editor=ownProfile?.slug===profile.id?
+  '<button class="btn outline" data-action="edit-profile">Редактировать профиль</button>':
+  ownProfile?'':'<a class="btn outline" href="./team/#/team">Войти в кабинет</a>';
+ const bio=profile.bio?'<p class="about-lead" style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(profile.bio)+'</p>':'';
+
+ const tabs=`<div class="section-heading"><h1>Наша команда</h1></div>
+ <nav class="hero-actions" aria-label="Профили разработчиков" style="margin-bottom:20px">${profiles.map(member=>
+ `<a href="#/about/${member.id}" class="btn ${member===profile?'primary':'outline'}"${member===profile?' aria-current="page"':''}>${esc(member.name)}</a>`).join('')}</nav>`;
+ const projectLinks=publicTeam.filter(entry=>(entry.display_name===profile.name||entry.display_name===profile.previousName)).map(entry=>{
+  const project=projects.find(item=>item.id===entry.project_slug);
+  return project?`<a class="status-item" href="${route('project',project.id)}"><span class="status-icon ${project.accent}">${projectIcon(project,20)}</span><span><b>${esc(project.name)}</b><small>${entry.leads_project?'Ведёт проект':'Участвует в проекте'}</small></span></a>`:'';
+ }).join('');
+ const portfolio=projectLinks?`<section class="glass updates-preview section-block"><div class="section-heading compact"><h2>Проекты</h2></div><div class="status-list">${projectLinks}</div></section>`:'';
+ if(profile.id==='sergey')return aboutPage(tabs).replace(/<\/section>\s*$/, (bio||editor?'<section class="glass updates-preview section-block"><h2>О себе</h2>'+bio+editor+'</section>':'')+portfolio+"</section>");
+ return `<section class="inner-page about-page">${tabs}<div class="about-intro glass"><div><span class="kicker">${esc(profile.role)}</span><h2>${esc(profile.name)}</h2>${bio}${editor}</div></div>${portfolio}</section>`;
+}
+function aboutPage(tabs='',portfolio=''){return `<section class="inner-page about-page">${tabs}<div class="about-intro glass"><div><span class="kicker">СЕРГЕЙ ВОРОБЬЁВ · ОСНОВАТЕЛЬ NODEFORA</span><h1>Я видел эти задачи<br><em>по обе стороны процесса.</em></h1><p class="about-lead">Сначала — на выездах, рядом с оборудованием, кабелем и реальными неисправностями. Затем — в инженерной, организационной и офисной работе: с заявками, отчётами, бригадами и обучением специалистов. Именно этот опыт показал мне, каких инструментов на самом деле не хватает.</p><div class="about-cta"><a class="btn primary" href="#history">Мой опыт ${icon('down',17)}</a><a class="btn outline" href="#why-products">Как появились продукты ${icon('arrow',17)}</a></div></div><div class="about-intro-symbol">${icon('terminal',84)}<span>FIELD EXPERIENCE<br>→ DIGITAL PRODUCTS</span></div></div><section class="about-section" id="history"><div class="about-section-heading"><span class="kicker">01 / ПРАКТИКА И ОПЫТ</span><h2>От полевых работ до системного взгляда</h2><p>Это не перечень моих работодателей и должностей. Это опыт, из которого вырос мой подход к разработке.</p></div><div class="career-timeline">${career.map(([phase,title,desc,ic])=>`<article class="career-node glass"><div class="career-rail"><span class="career-icon">${icon(ic,20)}</span><span class="career-line"></span></div><div class="career-copy"><span class="career-year">${phase}</span><h3>${title}</h3><p>${desc}</p></div></article>`).join('')}</div></section><section class="glass philosophy" style="margin-top:35px">${icon('spark',32)}<div><span class="kicker">02 / ПОВОРОТНЫЙ МОМЕНТ</span><h2>А что, если нужные инструменты создать самому?</h2><p>В работе постоянно повторялась одна ситуация: информации не хватает, отчётность занимает слишком много времени, а разные программы решают только отдельные части задачи. Вместо того чтобы мириться с этими ограничениями, я решил проектировать собственные решения на основе того, как люди действительно работают.</p></div></section><section class="about-section" id="why-products"><div class="about-section-heading"><span class="kicker">03 / ИДЕИ, РОЖДЁННЫЕ ИЗ ПРАКТИКИ</span><h2>Пять направлений — пять задач для разработки</h2><p>TELCORE вырос из задач инженеров и бригад. TestLab — из потребности точнее понимать знания специалистов. Телекомполия — из идеи учиться через практику и игру. VenueOS — из желания объединить возможности управления заведением в одной удобной системе. ESTAOS — из задачи объединить управление коммерческой недвижимостью в локальной системе.</p></div><div class="why-grid">${philosophy.map(([id,problem,goal],i)=>{let p=projects.find(p=>p.id===id);return `<a href="${route('project',id)}" class="why-card glass ${p.accent}"><div class="why-head"><span class="why-icon">${projectIcon(p,26)}</span><span class="why-number">0${i+1}</span></div><h3>${esc(p.name)}</h3><div class="why-label">ЧЕГО НЕ ХВАТАЛО</div><p>${esc(problem)}</p><div class="why-transition">${icon('down',17)} ЧТО Я ХОЧУ СОЗДАТЬ</div><strong>${esc(goal)}</strong><span class="why-open">Подробнее о продукте ${icon('up',15)}</span></a>`}).join('')}</div></section><section class="glass philosophy">${icon('spark',32)}<div><span class="kicker">04 / ПРИНЦИП NODEFORA</span><h2>От реальной проблемы — к работающему инструменту</h2><p>Я хочу, чтобы разработки не оставались только идеями. Поэтому здесь открыто показываю выполненную работу, возможности продуктов, историю обновлений и дальнейшие планы — без выдуманных достижений и процентов готовности.</p><a class="btn primary" href="#/projects">Посмотреть проекты ${icon('arrow',17)}</a></div></section></section>`}
+function editOwnProfile(){
+ if(!profileClient||!ownProfile)return;
+ const editor=document.createElement('dialog');
+ editor.id='profile-editor';
+ editor.className='glass';
+ editor.style.cssText='width:min(96vw,560px);padding:24px;color:#eef8f8;background:#102c31';
+ editor.innerHTML=`<form><h2>Редактировать профиль</h2>
+ <label style="display:block;margin:12px 0">Имя на сайте<input style="display:block;width:100%" name="name" required maxlength="100" value="${esc(ownProfile.display_name)}"></label>
+ <label style="display:block;margin:12px 0">О себе<textarea style="display:block;width:100%" name="bio" rows="6" maxlength="2000">${esc(ownProfile.bio)}</textarea></label>
+ <p role="status"></p><div class="hero-actions"><button class="btn primary">Сохранить</button><button type="button" class="btn outline">Закрыть</button></div></form>`;
+ document.body.append(editor);
+ editor.addEventListener('close',()=>editor.remove(),{once:true});
+ const form=editor.querySelector('form');
+ form.querySelector('[type=button]').onclick=()=>editor.close();
+ form.onsubmit=async event=>{
+  event.preventDefault();
+  const button=form.querySelector('button');
+  const status=form.querySelector('[role=status]');
+  const fields=new FormData(form);
+  const name=fields.get('name').trim(), bio=fields.get('bio').trim();
+  if(!name){status.textContent='Укажи имя.';return}
+  button.disabled=true;
+  const result=await profileClient.rpc('nodefora_update_my_profile',{p_name:name,p_bio:bio});
+  if(result.error){status.textContent='Сохранить не удалось. '+result.error.message;button.disabled=false;return}
+  ownProfile={...ownProfile,display_name:name,bio};
+  editor.close();
+  await loadPublicWorkspace();
+ };
+ editor.showModal();
+}
+async function loadOwnProfile(){
+ if(!globalThis.supabase)return;
+ profileClient=globalThis.supabase.createClient(
+  'https://bzpfoasmyieiuwaxevnt.supabase.co',
+  'sb_publishable_V3qbfr4RXyp1upEKoOePPQ_pkd8i24x',
+  {auth:{detectSessionInUrl:false}}
+ );
+ const {data}=await profileClient.auth.getSession();
+ if(!data?.session)return;
+ const profile=await profileClient.rpc('nodefora_my_profile');
+ ownProfile=profile.data?.[0]??null;
+ if(page().name==='about')render();
+}
 function searchModal(){return `<div class="modal-backdrop" id="search-backdrop"><div class="search-modal" role="dialog" aria-modal="true" aria-label="Поиск по продуктам"><div class="search-box">${icon('search')}<input autofocus id="search-input" placeholder="Найти проект…" value=""><button data-action="close-search" aria-label="Закрыть">${icon('close')}</button></div><div class="search-results" id="search-results">${projects.map(p=>`<a href="${route('project',p.id)}"><span class="status-icon ${p.accent}">${projectIcon(p,19)}</span><div><strong>${esc(p.name)}</strong><small>${esc(p.description)}</small></div>${icon('up',17)}</a>`).join('')}</div></div></div>`}
-function render(){let cur=page();let body=cur.name==='home'?home():cur.name==='projects'?projectsPage():cur.name==='project'?projectPage(cur.id):cur.name==='updates'?updatesPage():cur.name==='roadmap'?roadmapPage():aboutPage();root.innerHTML=`<div class="app-shell">${header(cur)}<main>${body}${cur.name==='project'?teamOverview(cur.id):''}</main>${footer()}</div>${searchOpen?searchModal():''}`;if(searchOpen)document.getElementById('search-input')?.focus();}
+function render(){let cur=page();let body=cur.name==='home'?home():cur.name==='projects'?projectsPage():cur.name==='project'?projectPage(cur.id):cur.name==='updates'?updatesPage():cur.name==='roadmap'?roadmapPage():teamProfilePage(cur.profile);root.innerHTML=`<div class="app-shell">${header(cur)}<main>${body}${cur.name==='project'?teamOverview(cur.id):''}</main>${footer()}</div>${searchOpen?searchModal():''}`;if(searchOpen)document.getElementById('search-input')?.focus();}
 function navigate(){mobileOpen=false;noticeOpen=false;searchOpen=false;activeWorkTab='done';window.scrollTo(0,0);render(); if(location.hash==='#history'||location.hash==='#why-products'){location.hash='#/about';}}
 window.addEventListener('hashchange',()=>{if(location.hash==='#history'||location.hash==='#why-products'){document.getElementById(location.hash.slice(1))?.scrollIntoView({behavior:'smooth'});return;}navigate()});
-document.addEventListener('click',e=>{const a=e.target.closest('[data-action]');if(a){const act=a.dataset.action;if(act==='search'){searchOpen=true;render()}if(act==='close-search'){searchOpen=false;render()}if(act==='notice'){noticeOpen=!noticeOpen;render()}if(act==='menu'){mobileOpen=!mobileOpen;render()}return;}const work=e.target.closest('[data-work]');if(work){activeWorkTab=work.dataset.work;render();return;}const map=e.target.closest('[data-roadmap]');if(map){activeRoadmap=map.dataset.roadmap;render();return;}if(e.target.id==='search-backdrop'){searchOpen=false;render();}});
+document.addEventListener('click',e=>{const a=e.target.closest('[data-action]');if(a){const act=a.dataset.action;if(act==='edit-profile')editOwnProfile();if(act==='search'){searchOpen=true;render()}if(act==='close-search'){searchOpen=false;render()}if(act==='notice'){noticeOpen=!noticeOpen;render()}if(act==='menu'){mobileOpen=!mobileOpen;render()}return;}const work=e.target.closest('[data-work]');if(work){activeWorkTab=work.dataset.work;render();return;}const map=e.target.closest('[data-roadmap]');if(map){activeRoadmap=map.dataset.roadmap;render();return;}if(e.target.id==='search-backdrop'){searchOpen=false;render();}});
 document.addEventListener('change',e=>{if(e.target.dataset.filter){if(e.target.dataset.filter==='project')filterProject=e.target.value;else filterKind=e.target.value;render();}});
 document.addEventListener('input',e=>{if(e.target.id==='search-input'){let q=e.target.value.toLocaleLowerCase('ru');document.getElementById('search-results').innerHTML=projects.filter(p=>(p.name+' '+p.description).toLocaleLowerCase('ru').includes(q)).map(p=>`<a href="${route('project',p.id)}"><span class="status-icon ${p.accent}">${projectIcon(p,19)}</span><div><strong>${esc(p.name)}</strong><small>${esc(p.description)}</small></div>${icon('up',17)}</a>`).join('')||'<p class="muted">Ничего не найдено.</p>';}});
 window.addEventListener('keydown',e=>{if(e.key==='Escape'&&searchOpen){searchOpen=false;render()}});
 render();
 
 loadPublicWorkspace();
+
+const profileSdk=document.createElement('script');
+profileSdk.src='./team/vendor/supabase.js';
+profileSdk.onload=()=>{void loadOwnProfile()};
+document.head.append(profileSdk);
