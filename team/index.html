@@ -44,7 +44,8 @@ const notes=[
  ['venueos','VenueOS Server','Центральный сервер выбран источником данных для касс. POS работает с локальной очередью в автономном режиме.']
 ];
 let projectRoles={}, addedNotes=[], crew={}, publicTeam=[], activeMembers=[];
-let tasks=[], person=null, loading=true, loadError='';
+let tasks=[], person=null, memberRole=null, loading=true, loadError='';
+let projectStatus={}, chatProject='estaos', chatRequest=0;
 const allNotes=()=>[...addedNotes,...notes];
 const workProjects=projects.map(project=>project[0]);
 const states=['К работе','В работе','На проверке','Готово'];
@@ -65,6 +66,7 @@ async function refreshPublic(){
 }
 function clearWorkspace(){
  person=null;
+ memberRole=null;
  projectRoles={};
  tasks=[];
  activeMembers=[];
@@ -72,7 +74,7 @@ function clearWorkspace(){
 }
 async function refreshWorkspace(userId){
  clearWorkspace();
- const members=checked(await db.from('nodefora_members').select('user_id,display_name,active'));
+ const members=checked(await db.from('nodefora_members').select('user_id,display_name,active,role'));
  if(!members.some(member=>member.user_id===userId&&member.active)){
   checked(await db.auth.signOut({scope:'local'}));
   throw new Error('Для этой учётной записи кабинет NODEFORA закрыт.');
@@ -87,6 +89,7 @@ async function refreshWorkspace(userId){
  projectRoles=Object.fromEntries(projectRows.map(p=>[p.slug,{lead:p.lead_id,members:[]}]));
  for(const entry of participants)projectRoles[entry.project_slug]?.members.push(entry.user_id);
  tasks=taskRows.map(t=>({id:t.id,project:t.project_slug,title:t.title,description:t.description,owner:t.assignee_id??'',state:statusKeys.indexOf(t.status),link:t.link,comments:[]}));
+ memberRole=members.find(member=>member.user_id===userId).role;
  person=userId;
 }
 async function initialize(){
@@ -96,8 +99,60 @@ async function initialize(){
   if(session)await refreshWorkspace(session.user.id);
  }catch(error){loadError=error.message}
  try{await refreshPublic()}catch(error){loadError ||= 'Не удалось загрузить данные Supabase. '+error.message}
+ try{await refreshStatuses()}catch(error){console.error(error)}
  loading=false;
  render();
+}
+async function refreshStatuses(){
+ const rows=checked(await db.from('nodefora_project_status').select('project_slug,version,stage'));
+ projectStatus=Object.fromEntries(rows.map(row=>[row.project_slug,row]));
+}
+function projectStage(id, fallback){
+ const status=projectStatus[id];
+ return status?escapeHtml(status.version)+' · '+escapeHtml(status.stage):fallback;
+}
+function statusEditor(id){
+ const current=projectStatus[id];
+ dialog.innerHTML='<form><h2>Версия и статус · '+escapeHtml(projectName(id))+'</h2>'+
+ '<label>Версия<input name="version" required maxlength="60" value="'+escapeHtml(current?.version)+'"></label>'+
+ '<label>Статус<input name="stage" required maxlength="100" value="'+escapeHtml(current?.stage)+'"></label>'+
+ '<p role="status"></p><div class="toolbar"><button>Сохранить</button><button class="quiet" type="button" data-action="close">Закрыть</button></div></form>';
+ const form=dialog.querySelector('form');
+ form.onsubmit=async event=>{
+  event.preventDefault();
+  const fields=new FormData(form);
+  const submit=form.querySelector('button');
+  submit.disabled=true;
+  try{
+   checked(await db.rpc('nodefora_set_project_status',{p_project:id,p_version:fields.get('version').trim(),p_stage:fields.get('stage').trim()}));
+  }catch(error){form.querySelector('[role=status]').textContent=error.message;submit.disabled=false;return}
+  try{await refreshStatuses()}catch(error){alert('Статус сохранён. '+error.message)}
+  dialog.close();
+  render();
+ };
+ dialog.showModal();
+}
+function chatPage(){
+ return '<h2>Чат разработчиков</h2><label>Проект<select id="chat-project">'+
+ workProjects.map(id=>option(id,projectName(id),chatProject)).join('')+'</select></label>'+
+ '<div id="chat-messages" style="max-height:460px;overflow:auto" aria-label="Сообщения"></div>'+
+ '<p id="chat-error" role="status"></p><form id="chat-form"><label>Сообщение<textarea name="body" required maxlength="2000" rows="3"></textarea></label><button>Отправить</button></form>';
+}
+async function refreshChat(){
+ const messages=document.querySelector('#chat-messages');
+ if(!messages||!person)return;
+ const request=++chatRequest, project=chatProject;
+ const result=await db.from('nodefora_chat_messages').select('id,author_id,body,created_at')
+  .eq('project_slug',project).order('id',{ascending:false}).limit(50);
+ if(request!==chatRequest||project!==chatProject||!messages.isConnected)return;
+ const error=document.querySelector('#chat-error');
+ if(result.error){error.textContent=result.error.message;return}
+ const atBottom=messages.scrollHeight-messages.scrollTop-messages.clientHeight<40;
+ const rows=result.data.slice().reverse().map(message=>'<article class="row"><strong>'+
+ escapeHtml(crew[message.author_id]??'Участник команды')+'</strong> · <time>'+
+ escapeHtml(new Date(message.created_at).toLocaleString('ru-RU'))+'</time><div style="white-space:pre-wrap;overflow-wrap:anywhere">'+
+ escapeHtml(message.body)+'</div></article>').join('')||'<p class="muted">Сообщений пока нет.</p>';
+ if(messages.innerHTML!==rows){messages.innerHTML=rows;if(atBottom)messages.scrollTop=messages.scrollHeight}
 }
 let projectFilter='';
 const main=document.querySelector('#main'), nav=document.querySelector('#nav'), dialog=document.querySelector('#editor');
@@ -113,9 +168,10 @@ function projectTeam(id, editable=false){
  const leadName=entries.find(entry=>entry.leads_project)?.display_name;
  const lead=leadName?'Ведущий: '+leadName:'Ведущий пока не выбран';
  const joined=role.members.includes(person);
+ const canEditStatus=memberRole==='owner'||role.lead===person;
  const controls=editable&&person!==null?
  '<div class="toolbar">'+(role.lead===null||role.lead===person?'<button data-project="'+id+'" data-role="lead">'+(role.lead===person?'Перестать вести':'Вести проект')+'</button>':'')+
- '<button class="quiet" data-project="'+id+'" data-role="member" aria-pressed="'+joined+'">'+(joined?'Участвую ✓':'Участвую')+'</button><button class="quiet" data-project="'+id+'" data-role="patch">Добавить патчноут</button></div>':'';
+ '<button class="quiet" data-project="'+id+'" data-role="member" aria-pressed="'+joined+'">'+(joined?'Участвую ✓':'Участвую')+'</button><button class="quiet" data-project="'+id+'" data-role="patch">Добавить патчноут</button>'+(canEditStatus?'<button class="quiet" data-project="'+id+'" data-role="status">Версия и статус</button>':'')+'</div>':'';
  return '<p class="muted">'+escapeHtml(lead)+'</p>'+(members.length?'<p class="muted">Участвуют: '+escapeHtml(members.join(', '))+'</p>':'')+controls;
 }
 function addPatch(project){
@@ -157,15 +213,16 @@ function taskTile(task){return '<button class="task" data-task="'+escapeHtml(tas
 function team(route){
  if(loading)return '<h1>Рабочий кабинет</h1><p role="status">Проверяем вход…</p>';
  if(person===null)return '<div class="detail"><h1>Рабочий кабинет</h1><form id="login"><label>Email<input type="email" name="email" required autocomplete="username"></label><label>Пароль<input type="password" name="password" required autocomplete="current-password"></label><p role="status" id="login-status">'+escapeHtml(loadError)+'</p><button '+(!db?'disabled':'')+'>Войти</button></form></div>';
- const mine=route[1]==='mine';
+ const mine=route[1]==='mine', chat=route[1]==='chat';
  const board=tasks.filter(t=>(!mine||t.owner===person)&&(!projectFilter||t.project===projectFilter));
  const activity=workProjects.map(id=>{
    const active=tasks.filter(t=>t.project===id&&(t.state===1||t.state===2));
    return '<div class="card"><h3><a href="#/projects/'+id+'">'+projectName(id)+'</a></h3>'+projectTeam(id,true)+ (active.map(taskTile).join('')||'<small>Активных задач нет</small>')+'</div>';
  }).join('');
- return '<div class="topline"><h1>Рабочий кабинет</h1><button class="quiet" data-action="logout">Выйти</button></div><p class="muted">'+escapeHtml(crew[person])+'</p><div class="toolbar"><a class="btn quiet" href="#/team">Обзор</a><a class="btn quiet" href="#/team/mine">Мои задачи</a><button data-action="new">Новая задача</button></div>'+
+ return '<div class="topline"><h1>Рабочий кабинет</h1><button class="quiet" data-action="logout">Выйти</button></div><p class="muted">'+escapeHtml(crew[person])+'</p><div class="toolbar"><a class="btn quiet" href="#/team">Обзор</a><a class="btn quiet" href="#/team/mine">Мои задачи</a><a class="btn quiet" href="#/team/chat">Чат разработчиков</a><button data-action="new">Новая задача</button></div>'+
+ (chat?chatPage():
  (mine?'':'<h2>Сейчас в работе</h2><div class="grid">'+activity+'</div>')+
- '<h2>'+(mine?'Мои задачи':'Доска команды')+'</h2><label>Проект<select id="project-filter">'+option('','Все проекты',projectFilter)+workProjects.map(id=>option(id,projectName(id),projectFilter)).join('')+'</select></label><div class="board">'+states.map((state,i)=>'<section class="column"><h3>'+state+' · '+board.filter(t=>t.state===i).length+'</h3>'+board.filter(t=>t.state===i).map(taskTile).join('')+'</section>').join('')+'</div>';
+ '<h2>'+(mine?'Мои задачи':'Доска команды')+'</h2><label>Проект<select id="project-filter">'+option('','Все проекты',projectFilter)+workProjects.map(id=>option(id,projectName(id),projectFilter)).join('')+'</select></label><div class="board">'+states.map((state,i)=>'<section class="column"><h3>'+state+' · '+board.filter(t=>t.state===i).length+'</h3>'+board.filter(t=>t.state===i).map(taskTile).join('')+'</section>').join('')+'</div>');
 }
 function developerProjects(name){
  return publicTeam.filter(entry=>entry.display_name===name).map(entry=>
@@ -179,7 +236,7 @@ function render(){
  switch(route[0]){
  case 'projects':{
   const p=projects.find(item=>item[0]===route[1]);
-  html=p?'<div class="detail"><a href="#/projects">Все проекты</a><h1>'+p[1]+'</h1><p><span class="tag">'+p[2]+'</span></p><p>'+p[3]+'</p><h2>Команда проекта</h2>'+projectTeam(p[0],true)+'<h2>Следующий этап</h2><p>'+(plans[p[0]]??(p[0]==='moteriq'?'Развитие Android-прототипа.':'Первый играбельный прототип.'))+'</p>'+ (allNotes().some(n=>n[0]===p[0])?'<h2>Обновления проекта</h2>'+noteRows(allNotes().filter(n=>n[0]===p[0])):'')+'</div>':'<h1>Проекты</h1>'+cards(projects);break;
+  html=p?'<div class="detail"><a href="#/projects">Все проекты</a><h1>'+p[1]+'</h1><p><span class="tag">'+projectStage(p[0],p[2])+'</span></p><p>'+p[3]+'</p><h2>Команда проекта</h2>'+projectTeam(p[0],true)+'<h2>Следующий этап</h2><p>'+(plans[p[0]]??(p[0]==='moteriq'?'Развитие Android-прототипа.':'Первый играбельный прототип.'))+'</p>'+ (allNotes().some(n=>n[0]===p[0])?'<h2>Обновления проекта</h2>'+noteRows(allNotes().filter(n=>n[0]===p[0])):'')+'</div>':'<h1>Проекты</h1>'+cards(projects);break;
  }
  case 'updates':html='<h1>Журнал обновлений</h1><label>Проект<select id="notes-filter">'+option('','Все проекты','')+projects.filter(p=>allNotes().some(n=>n[0]===p[0])).map(p=>option(p[0],p[1],'')).join('')+'</select></label><div id="notes">'+noteRows(allNotes())+'</div>';break;
  case 'plans':html='<h1>Планы</h1>'+Object.entries(plans).map(([id,description])=>'<article class="row"><h3><a href="#/projects/'+id+'">'+projectName(id)+'</a></h3><p>'+description+'</p></article>').join('');break;
@@ -188,6 +245,7 @@ function render(){
  default:html='<section class="hero"><div><h1>Инженерные продукты для реальных задач</h1><p>Телеком, обучение и автоматизация бизнеса.</p><a class="btn" href="#/projects">Смотреть проекты</a></div><aside><h2>Сейчас в разработке</h2>'+projects.slice(0,4).map(([id,name,status])=>'<a href="#/projects/'+id+'">'+name+' · '+status+'</a>').join('')+'</aside></section><h2>Проекты</h2>'+cards(projects.slice(0,4))+'<section class="journal"><h2>Последние обновления</h2>'+allNotes().slice(0,3).map(([id,title])=>'<a href="#/projects/'+id+'">'+escapeHtml(title)+'</a>').join('')+'<a href="#/updates">Весь журнал обновлений</a></section>';
  }
  main.innerHTML=html;
+ if(route[0]==='team'&&route[1]==='chat')void refreshChat();
 }
 function edit(existing){
  const t=existing??{project:projectFilter||workProjects[0],title:'',owner:'',state:0,comments:[]};
@@ -224,6 +282,7 @@ document.addEventListener('click',async e=>{
  if(b.dataset.role){
   const id=b.dataset.project;
   if(!projects.some(project=>project[0]===id))return;
+  if(b.dataset.role==='status'){statusEditor(id);return}
   if(b.dataset.role==='patch'){addPatch(id);return}
   const role=projectRoles[id]??{lead:null,members:[]};
   b.disabled=true;
@@ -262,6 +321,21 @@ document.addEventListener('click',async e=>{
  }
 });
 document.addEventListener('submit',async e=>{
+ if(e.target.id==='chat-form'){
+  e.preventDefault();
+  const form=e.target, field=form.elements.body;
+  const body=field.value.trim();
+  if(!body)return;
+  const button=form.querySelector('button');
+  button.disabled=true;
+  const result=await db.from('nodefora_chat_messages').insert({project_slug:chatProject,body});
+  if(form.isConnected){
+   document.querySelector('#chat-error').textContent=result.error?.message??'';
+   if(!result.error){field.value='';void refreshChat()}
+   button.disabled=false;
+  }
+  return;
+ }
  if(e.target.id!=='login')return;
  e.preventDefault();
  const form=e.target;
@@ -277,10 +351,12 @@ document.addEventListener('submit',async e=>{
  }catch(error){status.textContent=error.message;button.disabled=false}
 });
 document.addEventListener('change',e=>{
+ if(e.target.id==='chat-project'){chatProject=e.target.value;document.querySelector('#chat-messages').replaceChildren();document.querySelector('#chat-error').textContent='';void refreshChat()}
  if(e.target.id==='project-filter'){projectFilter=e.target.value;render();document.querySelector('#project-filter').focus()}
  if(e.target.id==='notes-filter')document.querySelector('#notes').innerHTML=noteRows(allNotes().filter(n=>!e.target.value||n[0]===e.target.value));
 });
 addEventListener('hashchange',()=>{if(dialog.open)dialog.close();render();scrollTo(0,0)});
 render();
 initialize();
+setInterval(()=>{if(!document.hidden)void refreshChat()},5000);
 </script></html>
