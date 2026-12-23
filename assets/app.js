@@ -37,6 +37,13 @@ function icon(name,size=21){return `<svg aria-hidden="true" xmlns="http://www.w3
 function esc(value){return String(value??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));}
 function route(p='home',id=''){if(p==='team')return './team/#/team';return p==='home'?'#/':p==='project'?'#/projects/'+id:'#/'+p;}
 let ownProfile=null, profileClient=null, publicProfiles=[];
+let sectionData=new Map();
+const profileFields=[
+ ['experience','Практика и опыт','С каких задач ты начинал и с чем работал','wrench'],
+ ['skills','Навыки и технологии','Какими инструментами и технологиями пользуешься','code'],
+ ['contribution','Что делаю в NODEFORA','Какие задачи берёшь на себя в команде','layers'],
+ ['plans','Что хочу развивать','Какие задачи и направления тебе интересны','route']
+];
 const teamProfiles=[
  {id:'sergey', name:'Сергей Воробьёв', role:'Основатель и разработчик NODEFORA'},
  {id:'developer-2', name:'Владимир', previousName:'Разработчик 2', role:'Разработчик NODEFORA'},
@@ -79,10 +86,11 @@ async function loadPublicWorkspace(){
   read('rpc/nodefora_public_project_team'),
   read('nodefora_project_status?select=project_slug,version,stage'),
   read('rpc/nodefora_public_profiles'),
+  read('rpc/nodefora_profile_sections'),
   read('rpc/nodefora_public_catalog')
  ]);
- if(results[4].status==='fulfilled'){
-  const catalog=new Map(results[4].value.map(row=>[row.slug,row]));
+ if(results[5].status==='fulfilled'){
+  const catalog=new Map(results[5].value.map(row=>[row.slug,row]));
   const known=new Map(originalProjects.map(p=>[p.id,p]));
   const ordered=[...originalProjects.map(p=>p.id),...catalog.keys()].filter((id,i,ids)=>catalog.has(id)&&ids.indexOf(id)===i);
   projects=ordered.map(id=>{
@@ -99,6 +107,7 @@ async function loadPublicWorkspace(){
  if(results[1].status==='fulfilled')publicTeam=results[1].value;
  if(results[2].status==='fulfilled')for(const row of results[2].value)displayStages.set(row.project_slug,row.version+' · '+row.stage);
  if(results[3].status==='fulfilled')publicProfiles=results[3].value;
+ if(results[4].status==='fulfilled')sectionData=new Map(results[4].value.map(row=>[row.slug,row.sections]));
  if(!document.querySelector('#profile-editor[open]'))render();
 }
 
@@ -133,8 +142,12 @@ function teamProfilePage(profileId){
   return project?`<a class="status-item" href="${route('project',project.id)}"><span class="status-icon ${project.accent}">${projectIcon(project,20)}</span><span><b>${esc(project.name)}</b><small>${entry.leads_project?'Ведёт проект':'Участвует в проекте'}</small></span></a>`:'';
  }).join('');
  const portfolio=projectLinks?`<section class="glass updates-preview section-block"><div class="section-heading compact"><h2>Проекты</h2></div><div class="status-list">${projectLinks}</div></section>`:'';
- if(profile.id==='sergey')return aboutPage(tabs).replace(/<\/section>\s*$/, (bio||editor?'<section class="glass updates-preview section-block"><h2>О себе</h2>'+bio+editor+'</section>':'')+portfolio+"</section>");
- return `<section class="inner-page about-page">${tabs}<div class="about-intro glass"><div><span class="kicker">${esc(profile.role)}</span><h2>${esc(profile.name)}</h2>${bio}${editor}</div></div>${portfolio}</section>`;
+ const fields=sectionData.get(profile.id)??{};
+ const cards=profileFields.filter(([key])=>fields[key]).map(([key,label,,symbol])=>
+  `<article class="career-node glass"><div class="career-rail"><span class="career-icon">${icon(symbol,20)}</span><span class="career-line"></span></div><div class="career-copy"><h3>${label}</h3><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(fields[key])}</p></div></article>`).join('');
+ const experience=cards?`<section class="about-section"><div class="about-section-heading"><h2>Опыт и работа в команде</h2></div><div class="career-timeline">${cards}</div></section>`:'';
+ if(profile.id==='sergey')return aboutPage(tabs).replace(/<\/section>\s*$/, (bio||editor?'<section class="glass updates-preview section-block"><h2>О себе</h2>'+bio+editor+'</section>':'')+experience+portfolio+"</section>");
+ return `<section class="inner-page about-page">${tabs}<div class="about-intro glass"><div><span class="kicker">${esc(profile.role)}</span><h1>${esc(profile.name)}</h1>${bio}<div class="about-cta">${editor}</div></div><div class="about-intro-symbol">${icon('terminal',84)}</div></div>${experience}${portfolio}</section>`;
 }
 function aboutPage(tabs='',portfolio=''){return `<section class="inner-page about-page">${tabs}<div class="about-intro glass"><div><span class="kicker">СЕРГЕЙ ВОРОБЬЁВ · ОСНОВАТЕЛЬ NODEFORA</span><h1>Я видел эти задачи<br><em>по обе стороны процесса.</em></h1><p class="about-lead">Сначала — на выездах, рядом с оборудованием, кабелем и реальными неисправностями. Затем — в инженерной, организационной и офисной работе: с заявками, отчётами, бригадами и обучением специалистов. Именно этот опыт показал мне, каких инструментов на самом деле не хватает.</p><div class="about-cta"><a class="btn primary" href="#history">Мой опыт ${icon('down',17)}</a><a class="btn outline" href="#why-products">Как появились продукты ${icon('arrow',17)}</a></div></div><div class="about-intro-symbol">${icon('terminal',84)}<span>FIELD EXPERIENCE<br>→ DIGITAL PRODUCTS</span></div></div><section class="about-section" id="history"><div class="about-section-heading"><span class="kicker">01 / ПРАКТИКА И ОПЫТ</span><h2>От полевых работ до системного взгляда</h2><p>Это не перечень моих работодателей и должностей. Это опыт, из которого вырос мой подход к разработке.</p></div><div class="career-timeline">${career.map(([phase,title,desc,ic])=>`<article class="career-node glass"><div class="career-rail"><span class="career-icon">${icon(ic,20)}</span><span class="career-line"></span></div><div class="career-copy"><span class="career-year">${phase}</span><h3>${title}</h3><p>${desc}</p></div></article>`).join('')}</div></section><section class="glass philosophy" style="margin-top:35px">${icon('spark',32)}<div><span class="kicker">02 / ПОВОРОТНЫЙ МОМЕНТ</span><h2>А что, если нужные инструменты создать самому?</h2><p>В работе постоянно повторялась одна ситуация: информации не хватает, отчётность занимает слишком много времени, а разные программы решают только отдельные части задачи. Вместо того чтобы мириться с этими ограничениями, я решил проектировать собственные решения на основе того, как люди действительно работают.</p></div></section><section class="about-section" id="why-products"><div class="about-section-heading"><span class="kicker">03 / ИДЕИ, РОЖДЁННЫЕ ИЗ ПРАКТИКИ</span><h2>Пять направлений — пять задач для разработки</h2><p>TELCORE вырос из задач инженеров и бригад. TestLab — из потребности точнее понимать знания специалистов. Телекомполия — из идеи учиться через практику и игру. VenueOS — из желания объединить возможности управления заведением в одной удобной системе. ESTAOS — из задачи объединить управление коммерческой недвижимостью в локальной системе.</p></div><div class="why-grid">${philosophy.map(([id,problem,goal],i)=>{let p=projects.find(p=>p.id===id);return `<a href="${route('project',id)}" class="why-card glass ${p.accent}"><div class="why-head"><span class="why-icon">${projectIcon(p,26)}</span><span class="why-number">0${i+1}</span></div><h3>${esc(p.name)}</h3><div class="why-label">ЧЕГО НЕ ХВАТАЛО</div><p>${esc(problem)}</p><div class="why-transition">${icon('down',17)} ЧТО Я ХОЧУ СОЗДАТЬ</div><strong>${esc(goal)}</strong><span class="why-open">Подробнее о продукте ${icon('up',15)}</span></a>`}).join('')}</div></section><section class="glass philosophy">${icon('spark',32)}<div><span class="kicker">04 / ПРИНЦИП NODEFORA</span><h2>От реальной проблемы — к работающему инструменту</h2><p>Я хочу, чтобы разработки не оставались только идеями. Поэтому здесь открыто показываю выполненную работу, возможности продуктов, историю обновлений и дальнейшие планы — без выдуманных достижений и процентов готовности.</p><a class="btn primary" href="#/projects">Посмотреть проекты ${icon('arrow',17)}</a></div></section></section>`}
 function editOwnProfile(){
@@ -142,10 +155,11 @@ function editOwnProfile(){
  const editor=document.createElement('dialog');
  editor.id='profile-editor';
  editor.className='glass';
- editor.style.cssText='width:min(96vw,560px);padding:24px;color:#eef8f8;background:#102c31';
+ editor.style.cssText='width:min(96vw,560px);padding:24px;color:#eef8f8;background:#102c31;max-height:90vh;overflow:auto';
  editor.innerHTML=`<form><h2>Редактировать профиль</h2>
  <label style="display:block;margin:12px 0">Имя на сайте<input style="display:block;width:100%" name="name" required maxlength="100" value="${esc(ownProfile.display_name)}"></label>
  <label style="display:block;margin:12px 0">О себе<textarea style="display:block;width:100%" name="bio" rows="6" maxlength="2000">${esc(ownProfile.bio)}</textarea></label>
+ ${profileFields.map(([key,label,hint])=>`<label style="display:block;margin:12px 0">${label}<textarea style="display:block;width:100%" name="${key}" rows="3" maxlength="1500" placeholder="${esc(hint)}">${esc(sectionData.get(ownProfile.slug)?.[key]??'')}</textarea></label>`).join('')}
  <p role="status"></p><div class="hero-actions"><button class="btn primary">Сохранить</button><button type="button" class="btn outline">Закрыть</button></div></form>`;
  document.body.append(editor);
  editor.addEventListener('close',()=>editor.remove(),{once:true});
@@ -159,9 +173,11 @@ function editOwnProfile(){
   const name=fields.get('name').trim(), bio=fields.get('bio').trim();
   if(!name){status.textContent='Укажи имя.';return}
   button.disabled=true;
-  const result=await profileClient.rpc('nodefora_update_my_profile',{p_name:name,p_bio:bio});
+  const sections=Object.fromEntries(profileFields.map(([key])=>[key,fields.get(key).trim()]));
+  const result=await profileClient.rpc('nodefora_save_profile_sections',{p_name:name,p_bio:bio,p_sections:sections});
   if(result.error){status.textContent='Сохранить не удалось. '+result.error.message;button.disabled=false;return}
   ownProfile={...ownProfile,display_name:name,bio};
+  sectionData.set(ownProfile.slug,sections);
   editor.close();
   await loadPublicWorkspace();
  };
