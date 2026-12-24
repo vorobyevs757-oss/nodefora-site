@@ -27,7 +27,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .inbox-trigger{animation:chat-pulse 1.7s ease-out 3}
 @keyframes chat-pulse{from{box-shadow:0 0 0 0 #57efc17a}to{box-shadow:0 0 0 12px transparent}}
 @media(prefers-reduced-motion:reduce){.inbox-trigger{animation:none}}
-.overview-grid{align-items:start}.project-summary{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}</style>
+.danger{background:#54272d;color:#ffd0d4}.danger:hover{background:#793740}.patch-actions{margin:8px 0 0}.overview-grid{align-items:start}.project-summary{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}</style>
 <header><nav id="nav"></nav></header><main id="main"></main><footer>NODEFORA · Сергей Воробьёв</footer>
 <div id="team-inbox"></div><dialog id="editor"></dialog>
 <script src="./vendor/supabase.js"></script>
@@ -55,7 +55,9 @@ const notes=[
 let projectRoles={}, addedNotes=[], crew={}, publicTeam=[], activeMembers=[];
 let tasks=[], person=null, memberRole=null, loading=true, loadError='';
 let projectStatus={}, chatProject='estaos', chatRequest=0;
-const allNotes=()=>[...addedNotes,...notes];
+const patchColumns='id,project_slug,version,title,body,author_name,published_at';
+const patchRow=n=>[n.project_slug,n.title,n.body,n.author_name,n.version,n.id,n.published_at];
+const allNotes=()=>[...addedNotes.slice().sort((a,b)=>Date.parse(b[6])-Date.parse(a[6])||String(b[5]).localeCompare(String(a[5]))),...notes];
 let workProjects=projects.map(project=>project[0]);
 let workspaceProjects=[];
 const states=['К работе','В работе','На проверке','Готово'];
@@ -65,13 +67,18 @@ function checked(result){
  if(result.error)throw result.error;
  return result.data;
 }
+async function refreshNotes(){
+ const pageSize=100, rows=[];
+ for(let offset=0;;offset+=pageSize){
+  const result=checked(await db.from('nodefora_patch_notes').select(patchColumns)
+   .order('published_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+pageSize-1));
+  rows.push(...result);
+  if(!person||result.length<pageSize)break;
+ }
+ addedNotes=rows.map(patchRow);
+}
 async function refreshPublic(){
- const [patchResult, teamResult]=await Promise.all([
-  db.from('nodefora_patch_notes').select('project_slug,version,title,body,author_name,published_at')
-    .order('published_at',{ascending:false}).limit(100),
-  db.rpc('nodefora_public_project_team')
- ]);
- addedNotes=checked(patchResult).map(n=>[n.project_slug,n.title,n.body,n.author_name,n.version]);
+ const [, teamResult]=await Promise.all([refreshNotes(),db.rpc('nodefora_public_project_team')]);
  publicTeam=checked(teamResult);
 }
 function clearWorkspace(){
@@ -205,13 +212,35 @@ async function refreshChat(){
  chatSeen=result.data.length?{project,through:result.data[0].id}:null;
  void markVisibleChat();
 }
-let projectFilter='';
+let projectFilter='',notesFilter='';
 const main=document.querySelector('#main'), nav=document.querySelector('#nav'), dialog=document.querySelector('#editor');
 const escapeHtml=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const projectName=id=>workspaceProjects.find(p=>p.slug===id)?.name??projects.find(p=>p[0]===id)?.[1]??'';
 const option=(value,label,current)=>'<option value="'+escapeHtml(value)+'"'+(String(value)===String(current)?' selected':'')+'>'+escapeHtml(label)+'</option>';
 const cards=items=>'<div class="grid">'+items.map(([id,name,status,description])=>'<a class="card" href="#/projects/'+id+'"><span class="tag">'+status+'</span><h3>'+name+'</h3><small>'+description+'</small></a>').join('')+'</div>';
-const noteRows=items=>items.map(([id,title,description,author,version])=>'<article class="row"><a href="#/projects/'+id+'"><h3>'+escapeHtml(title)+'</h3></a>'+(author?'<p class="muted">'+escapeHtml(version)+' · '+escapeHtml(author)+'</p>':'')+'<p style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHtml(description)+'</p></article>').join('');
+const dateValue=value=>String(value??'').slice(0,10);
+function todayDate(){
+ const d=new Date();
+ return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+}
+function releaseTimestamp(date){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date.startsWith('0000'))throw new Error('Укажите корректную дату выпуска.');
+ const timestamp=date+'T00:00:00.000Z';
+ if(!Number.isFinite(Date.parse(timestamp))||new Date(timestamp).toISOString()!==timestamp)throw new Error('Укажите корректную дату выпуска.');
+ return timestamp;
+}
+const displayPatchDate=value=>dateValue(value).split('-').reverse().join('.');
+const canManagePatch=note=>Boolean(note?.[5]&&person&&projectRoles[note[0]]?.lead===person&&workProjects.includes(note[0]));
+const noteRows=items=>items.map(note=>{
+ const [id,title,description,author,version,patchId,publishedAt]=note;
+ const href=person&&workProjects.includes(id)?'#/team/project/'+id:'#/projects/'+id;
+ const metadata=[version,author].filter(Boolean).map(escapeHtml);
+ if(publishedAt)metadata.push('Дата выпуска: <time datetime="'+escapeHtml(dateValue(publishedAt))+'">'+escapeHtml(displayPatchDate(publishedAt))+'</time>');
+ return '<article class="row"><a href="'+escapeHtml(href)+'"><h3>'+escapeHtml(title)+'</h3></a>'+
+  (metadata.length?'<p class="muted">'+metadata.join(' · ')+'</p>':'')+
+  '<p style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHtml(description)+'</p>'+
+  (canManagePatch(note)?'<div class="toolbar patch-actions"><button class="quiet" data-action="patch-date" data-patch="'+escapeHtml(patchId)+'">Изменить дату</button><button class="danger" data-action="patch-delete" data-patch="'+escapeHtml(patchId)+'">Удалить патчнот</button></div>':'')+'</article>';
+}).join('');
 function projectTeam(id, editable=false){
  const role=projectRoles[id]??{lead:null,members:[]};
  const entries=person&&projectRoles[id]? [
@@ -229,7 +258,7 @@ function projectTeam(id, editable=false){
  return '<p class="muted">'+escapeHtml(lead)+'</p>'+(members.length?'<p class="muted">Участвуют: '+escapeHtml(members.join(', '))+'</p>':'')+controls;
 }
 function addPatch(project){
- dialog.innerHTML='<form id="patch-form"><div class="topline"><h2>Патчноут · '+escapeHtml(projectName(project))+'</h2><button class="quiet" type="button" data-action="close" aria-label="Закрыть">×</button></div><label>Версия<input name="version" required maxlength="40"></label><label>Заголовок<input name="title" required maxlength="160"></label><label>Загрузить текст из файла<input type="file" name="source" accept=".txt,.md,text/plain,text/markdown"></label><label>Список изменений<textarea name="body" rows="7" maxlength="12000" required></textarea></label><p class="muted">Запись будет опубликована на сайте. Автор · '+escapeHtml(crew[person])+'</p><p id="patch-error" role="status"></p><button>Опубликовать</button></form>';
+ dialog.innerHTML='<form id="patch-form"><div class="topline"><h2>Патчноут · '+escapeHtml(projectName(project))+'</h2><button class="quiet" type="button" data-action="close" aria-label="Закрыть">×</button></div><label>Версия<input name="version" required maxlength="40"></label><label>Дата выпуска<input type="date" name="release_date" required min="0001-01-01" max="9999-12-31" value="'+todayDate()+'"></label><label>Заголовок<input name="title" required maxlength="160"></label><label>Загрузить текст из файла<input type="file" name="source" accept=".txt,.md,text/plain,text/markdown"></label><label>Список изменений<textarea name="body" rows="7" maxlength="12000" required></textarea></label><p class="muted">Запись публикуется сразу, независимо от даты выпуска. Автор · '+escapeHtml(crew[person])+'</p><p id="patch-error" role="status"></p><button>Опубликовать</button></form>';
  const form=dialog.querySelector('form');
  const status=form.querySelector('#patch-error');
  form.elements.source.onchange=async e=>{
@@ -251,14 +280,43 @@ function addPatch(project){
   if(!title||!description||!version){status.textContent='Укажите версию, заголовок и список изменений.';return}
   const button=form.querySelector('button[type="submit"],button:not([type])');
   button.disabled=true;
-  const result=await db.from('nodefora_patch_notes').insert({project_slug:project,title,body:description,version});
-  if(result.error){status.textContent='Не удалось опубликовать. '+result.error.message;button.disabled=false;return}
-  addedNotes.unshift([project,title,description,crew[person],version]);
+  try{
+   const published_at=releaseTimestamp(data.get('release_date'));
+   const row=checked(await db.from('nodefora_patch_notes').insert({project_slug:project,title,body:description,version,published_at}).select(patchColumns).single());
+   addedNotes.push(patchRow(row));
+  }catch(error){status.textContent='Не удалось опубликовать. '+error.message;button.disabled=false;return}
   dialog.close();
-  location.hash='/projects/'+project;
   render();
  };
  dialog.showModal();
+}
+
+function editPatchDate(note){
+ if(!canManagePatch(note))return;
+ dialog.innerHTML='<form id="patch-date-form"><h2>Дата выпуска</h2><p>'+escapeHtml(note[1])+'</p><label>Дата выпуска<input type="date" name="release_date" required min="0001-01-01" max="9999-12-31" value="'+escapeHtml(dateValue(note[6]))+'"></label><p role="status"></p><div class="toolbar"><button>Сохранить</button><button class="quiet" type="button" data-action="close">Отмена</button></div></form>';
+ const form=dialog.querySelector('form');
+ form.onsubmit=async e=>{
+  e.preventDefault();
+  const button=form.querySelector('button');
+  button.disabled=true;
+  try{
+   const published_at=releaseTimestamp(new FormData(form).get('release_date'));
+   checked(await db.rpc('nodefora_set_patch_date',{p_id:note[5],p_date:dateValue(published_at)}));
+   addedNotes=addedNotes.map(n=>n[5]===note[5]?[...n.slice(0,6),published_at]:n);
+  }catch(error){form.querySelector('[role=status]').textContent='Не удалось изменить дату. '+error.message;button.disabled=false;return}
+  dialog.close();
+  render();
+ };
+ dialog.showModal();
+}
+async function deletePatch(note,button){
+ if(!canManagePatch(note)||!confirm('Удалить патчнот «'+note[1]+'»? Запись будет удалена с сайта и из кабинета без возможности восстановления.'))return;
+ button.disabled=true;
+ try{
+  checked(await db.rpc('nodefora_delete_patch_note',{p_id:note[5]}));
+  addedNotes=addedNotes.filter(n=>n[5]!==note[5]);
+  render();
+ }catch(error){alert('Не удалось удалить патчнот. '+error.message);button.disabled=false}
 }
 
 const plans={estaos:'Проверка установщика и развёртывания на объекте.',venueos:'Подготовка кассового сценария к пилоту.',telcore:'Проверка сценариев диспетчера и Android Crew.',testlab:'Подготовка переноса данных на выделенный сервер.'};
@@ -286,6 +344,7 @@ function team(route){
  return navigation+(project?
  '<p style="white-space:pre-wrap">'+escapeHtml(project.description)+'</p>'+projectTeam(project.slug,true)+
  (project.lead_id===person?'<div class="toolbar"><button class="quiet" data-action="edit-project" data-project="'+project.slug+'">Настройки проекта</button><button class="quiet" data-action="archive-project" data-project="'+project.slug+'">Удалить проект</button></div>':'')+
+ '<h2>Патчноты проекта</h2>'+(noteRows(allNotes().filter(n=>n[0]===project.slug&&n[5]))||'<p class="muted">Патчнотов пока нет.</p>')+
  '<h2>Активные задачи</h2>'+active(project.slug)+'<h2>Доска проекта</h2>'+boardHtml+chatPage():
  '<h2>Мои задачи</h2><label>Проект<select id="project-filter">'+option('','Все проекты',projectFilter)+workProjects.map(id=>option(id,projectName(id),projectFilter)).join('')+'</select></label>'+boardHtml);
 }
@@ -325,7 +384,11 @@ function render(){
   const p=projects.find(item=>item[0]===route[1]);
   html=p?'<div class="detail"><a href="#/projects">Все проекты</a><h1>'+p[1]+'</h1><p><span class="tag">'+projectStage(p[0],p[2])+'</span></p><p>'+p[3]+'</p><h2>Команда проекта</h2>'+projectTeam(p[0],true)+'<h2>Следующий этап</h2><p>'+(plans[p[0]]??(p[0]==='moteriq'?'Развитие Android-прототипа.':'Первый играбельный прототип.'))+'</p>'+ (allNotes().some(n=>n[0]===p[0])?'<h2>Обновления проекта</h2>'+noteRows(allNotes().filter(n=>n[0]===p[0])):'')+'</div>':'<h1>Проекты</h1>'+cards(projects);break;
  }
- case 'updates':html='<h1>Журнал обновлений</h1><label>Проект<select id="notes-filter">'+option('','Все проекты','')+projects.filter(p=>allNotes().some(n=>n[0]===p[0])).map(p=>option(p[0],p[1],'')).join('')+'</select></label><div id="notes">'+noteRows(allNotes())+'</div>';break;
+ case 'updates':{
+  const ids=[...new Set(allNotes().map(n=>n[0]))];
+  if(notesFilter&&!ids.includes(notesFilter))notesFilter='';
+  html='<h1>Журнал обновлений</h1><label>Проект<select id="notes-filter">'+option('','Все проекты',notesFilter)+ids.map(id=>option(id,projectName(id)||id,notesFilter)).join('')+'</select></label><div id="notes">'+(noteRows(allNotes().filter(n=>!notesFilter||n[0]===notesFilter))||'<p class="muted">Обновлений пока нет.</p>')+'</div>';break;
+ }
  case 'plans':html='<h1>Планы</h1>'+Object.entries(plans).map(([id,description])=>'<article class="row"><h3><a href="#/projects/'+id+'">'+projectName(id)+'</a></h3><p>'+description+'</p></article>').join('');break;
  case 'developers':html='<h1>Наша команда</h1><p>Мы работаем втроём.</p><div class="grid team-grid">'+[...new Set(['Сергей Воробьёв',...publicTeam.map(entry=>entry.display_name)])].map((name,i)=>'<article class="card"><div class="avatar" aria-hidden="true">'+(i===0?'СВ':'●')+'</div><h3>'+escapeHtml(name)+'</h3>'+developerProjects(name)+'</article>').join('')+'</div><h2>Наши проекты</h2><div class="team-projects">'+workProjects.map(id=>'<a class="btn quiet" href="#/projects/'+id+'">'+projectName(id)+'</a>').join('')+'</div>';break;
  case 'team':html=team(route);break;
@@ -369,6 +432,13 @@ document.addEventListener('click',async e=>{
  if(b.dataset.action==='toggle-inbox'){b.closest('.inbox').toggleAttribute('data-open');return}
  if(b.dataset.action==='close'){dialog.close();return}
  if(person===null)return;
+ if(b.dataset.action==='patch-date'||b.dataset.action==='patch-delete'){
+  const note=addedNotes.find(n=>n[5]===b.dataset.patch);
+  if(!canManagePatch(note))return;
+  if(b.dataset.action==='patch-date')editPatchDate(note);
+  else await deletePatch(note,b);
+  return;
+ }
  if(b.dataset.role){
   const id=b.dataset.project;
   if(!workProjects.includes(id))return;
@@ -419,6 +489,11 @@ document.addEventListener('click',async e=>{
   const result=await db.auth.signOut({scope:'local'});
   if(result.error){alert(result.error.message);return}
   clearWorkspace();
+  addedNotes=[];
+  workspaceProjects=[];
+  workProjects=projects.map(p=>p[0]);
+  notesFilter='';
+  try{await refreshPublic()}catch(error){console.error(error)}
   unreadByProject={};
   chatSeen=null;
   unreadRequest++;
@@ -454,6 +529,7 @@ document.addEventListener('submit',async e=>{
  try{
   const {user}=checked(await db.auth.signInWithPassword({email:fields.get('email').trim(),password:fields.get('password')}));
   await refreshWorkspace(user.id);
+  try{await refreshPublic()}catch(error){console.error(error)}
   location.hash='/team';
   render();
  }catch(error){status.textContent=error.message;button.disabled=false}
@@ -461,7 +537,10 @@ document.addEventListener('submit',async e=>{
 document.addEventListener('change',e=>{
  if(e.target.id==='chat-project'){chatProject=e.target.value;document.querySelector('#chat-messages').replaceChildren();document.querySelector('#chat-error').textContent='';void refreshChat()}
  if(e.target.id==='project-filter'){projectFilter=e.target.value;render();document.querySelector('#project-filter').focus()}
- if(e.target.id==='notes-filter')document.querySelector('#notes').innerHTML=noteRows(allNotes().filter(n=>!e.target.value||n[0]===e.target.value));
+ if(e.target.id==='notes-filter'){
+  notesFilter=e.target.value;
+  document.querySelector('#notes').innerHTML=noteRows(allNotes().filter(n=>!notesFilter||n[0]===notesFilter));
+ }
 });
 addEventListener('hashchange',()=>{if(dialog.open)dialog.close();render();if(location.hash.endsWith('?chat'))document.querySelector('#chat-form')?.scrollIntoView({block:'end'});else scrollTo(0,0)});
 render();
