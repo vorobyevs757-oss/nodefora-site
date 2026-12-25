@@ -55,7 +55,7 @@ function header(cur){return `<header class="header"><a class="brand" href="#/" a
 function footer(){return `<footer><div class="footer-brand"><span class="brand-symbol">N</span><span><b>NODEFORA</b><small>Инженерные продукты для реальных задач</small></span></div><span>© 2026 NODEFORA · Независимые разработки</span><a href="#/about">Об основателе ${icon('arrow',15)}</a></footer>`}
 let publishedNotes=[], publicTeam=[];
 const displayStages=new Map();
-function sortedUpdates(){return [...publishedNotes,...updates].filter(u=>u.public&&projects.some(p=>p.id===u.project)).sort((a,b)=>b.date.localeCompare(a.date));}
+function sortedUpdates(){return [...publishedNotes,...updates].filter(u=>u.public&&projects.some(p=>p.id===u.project)).sort((a,b)=>b.date.localeCompare(a.date)||(Number(b.publicationOrder)||0)-(Number(a.publicationOrder)||0));}
 function cardDescription(p){
  const description=String(p.description??'').replace(/\s+/g,' ').trim();
  if(description.length<=150)return description;
@@ -89,7 +89,7 @@ async function loadPublicWorkspace(){
   return response.json();
  }
  const results=await Promise.allSettled([
-  read('nodefora_patch_notes?select=id,project_slug,version,title,body,author_name,published_at&order=published_at.desc&limit=100'),
+  read('nodefora_patch_notes?select=id,project_slug,version,title,body,author_name,release_date,publication_order&order=release_date.desc,publication_order.desc&limit=100'),
   read('rpc/nodefora_public_project_team'),
   read('nodefora_project_status?select=project_slug,version,stage'),
   read('rpc/nodefora_public_profiles'),
@@ -108,7 +108,7 @@ async function loadPublicWorkspace(){
   });
  }
  if(results[0].status==='fulfilled')publishedNotes=results[0].value.filter(n=>projects.some(p=>p.id===n.project_slug)).map(n=>({
-  id:n.id,project:n.project_slug,date:n.published_at.slice(0,10),title:n.title,text:n.body,
+  id:n.id,project:n.project_slug,date:n.release_date,publicationOrder:n.publication_order,title:n.title,text:n.body,
   version:n.version,author:n.author_name,kind:'Разработка',public:true
  }));
  if(results[1].status==='fulfilled')publicTeam=results[1].value;
