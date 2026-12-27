@@ -60,6 +60,8 @@ const patchRow=n=>[n.project_slug,n.title,n.body,n.author_name,n.version,n.id,n.
 const allNotes=()=>[...addedNotes.slice().sort((a,b)=>String(b[6]).localeCompare(String(a[6]))||Number(b[7])-Number(a[7])),...notes];
 let workProjects=projects.map(project=>project[0]);
 let workspaceProjects=[];
+const leadIds=p=>[p.lead_id,...(p.co_lead_ids??[])].filter(Boolean);
+const isLead=p=>leadIds(p).includes(person);
 const states=['К работе','В работе','На проверке','Готово'];
 const statusKeys=['todo','in_progress','review','done'];
 
@@ -97,7 +99,7 @@ async function refreshWorkspace(userId){
   throw new Error('Для этой учётной записи кабинет NODEFORA закрыт.');
  }
  const [projectRows, participants, taskRows]=await Promise.all([
-  db.from('nodefora_projects').select('slug,name,lead_id,description,show_on_home').is('archived_at',null).order('name'),
+  db.from('nodefora_projects').select('slug,name,lead_id,co_lead_ids,description,show_on_home').is('archived_at',null).order('name').then(r=>r.error?.code==='42703'?db.from('nodefora_projects').select('slug,name,lead_id,description,show_on_home').is('archived_at',null).order('name'):r),
   db.from('nodefora_participants').select('project_slug,user_id'),
   db.from('nodefora_tasks').select('id,project_slug,title,description,assignee_id,status,link').order('created_at')
  ]).then(results=>results.map(checked));
@@ -105,7 +107,7 @@ async function refreshWorkspace(userId){
  activeMembers=members.filter(m=>m.active);
  workspaceProjects=projectRows;
  workProjects=projectRows.map(p=>p.slug);
- projectRoles=Object.fromEntries(projectRows.map(p=>[p.slug,{lead:p.lead_id,members:[]}]));
+ projectRoles=Object.fromEntries(projectRows.map(p=>[p.slug,{leads:leadIds(p),members:[]}]));
  for(const entry of participants)projectRoles[entry.project_slug]?.members.push(entry.user_id);
  tasks=taskRows.map(t=>({id:t.id,project:t.project_slug,title:t.title,description:t.description,owner:t.assignee_id??'',state:statusKeys.indexOf(t.status),link:t.link,comments:[]}));
  memberRole=members.find(member=>member.user_id===userId).role;
@@ -230,7 +232,7 @@ function validatedReleaseDate(date){
  return date;
 }
 const displayPatchDate=value=>dateValue(value).split('-').reverse().join('.');
-const canManagePatch=note=>Boolean(note?.[5]&&person&&projectRoles[note[0]]?.lead===person&&workProjects.includes(note[0]));
+const canManagePatch=note=>Boolean(note?.[5]&&person&&projectRoles[note[0]]?.leads.includes(person)&&workProjects.includes(note[0]));
 const noteRows=items=>items.map(note=>{
  const [id,title,description,author,version,patchId,releaseDate]=note;
  const href=person&&workProjects.includes(id)?'#/team/project/'+id:'#/projects/'+id;
@@ -242,18 +244,18 @@ const noteRows=items=>items.map(note=>{
   (canManagePatch(note)?'<div class="toolbar patch-actions"><button class="quiet" data-action="patch-edit" data-patch="'+escapeHtml(patchId)+'">Редактировать патчнот</button><button class="danger" data-action="patch-delete" data-patch="'+escapeHtml(patchId)+'">Удалить патчнот</button></div>':'')+'</article>';
 }).join('');
 function projectTeam(id, editable=false){
- const role=projectRoles[id]??{lead:null,members:[]};
+ const role=projectRoles[id]??{leads:[],members:[]};
  const entries=person&&projectRoles[id]? [
-  ...(role.lead?[{display_name:crew[role.lead],leads_project:true}]:[]),
-  ...role.members.filter(user=>user!==role.lead).map(user=>({display_name:crew[user],leads_project:false}))
+  ...role.leads.map(user=>({display_name:crew[user],leads_project:true})),
+  ...role.members.filter(user=>!role.leads.includes(user)).map(user=>({display_name:crew[user],leads_project:false}))
  ].filter(entry=>entry.display_name):publicTeam.filter(entry=>entry.project_slug===id);
  const members=entries.filter(entry=>!entry.leads_project).map(entry=>entry.display_name);
- const leadName=entries.find(entry=>entry.leads_project)?.display_name;
- const lead=leadName?'Ведущий: '+leadName:'Ведущий пока не выбран';
+ const leadNames=entries.filter(entry=>entry.leads_project).map(entry=>entry.display_name);
+ const lead=leadNames.length?(leadNames.length>1?'Ведущие: ':'Ведущий: ')+leadNames.join(', '):'Ведущий пока не выбран';
  const joined=role.members.includes(person);
- const canEditStatus=role.lead===person;
+ const canEditStatus=role.leads.includes(person);
  const controls=editable&&person!==null?
- '<div class="toolbar">'+(role.lead===null||role.lead===person?'<button data-project="'+id+'" data-role="lead">'+(role.lead===person?'Перестать вести':'Вести проект')+'</button>':'')+
+ '<div class="toolbar">'+
  '<button class="quiet" data-project="'+id+'" data-role="member" aria-pressed="'+joined+'">'+(joined?'Участвую ✓':'Участвую')+'</button><button class="quiet" data-project="'+id+'" data-role="patch">Добавить патчноут</button>'+(canEditStatus?'<button class="quiet" data-project="'+id+'" data-role="status">Версия и статус</button>':'')+'</div>':'';
  return '<p class="muted">'+escapeHtml(lead)+'</p>'+(members.length?'<p class="muted">Участвуют: '+escapeHtml(members.join(', '))+'</p>':'')+controls;
 }
@@ -325,19 +327,27 @@ function projectSummary(description){
 function team(route){
  if(loading)return '<h1>Рабочий кабинет</h1><p role="status">Проверяем вход…</p>';
  if(person===null)return '<div class="detail"><h1>Рабочий кабинет</h1><form id="login"><label>Email<input type="email" name="email" required autocomplete="username"></label><label>Пароль<input type="password" name="password" required autocomplete="current-password"></label><p role="status" id="login-status">'+escapeHtml(loadError)+'</p><button '+(!db?'disabled':'')+'>Войти</button></form></div>';
- const mine=route[1]==='mine';
+ const mine=route[1]==='mine', profile=route[1]==='me';
  const project=route[1]==='project'?workspaceProjects.find(p=>p.slug===route[2]):null;
  const board=tasks.filter(t=>project?t.project===project.slug:mine&&workProjects.includes(t.project)&&t.owner===person&&(!projectFilter||t.project===projectFilter));
- const heading=project?escapeHtml(project.name):'Рабочий кабинет';
+ const heading=project?escapeHtml(project.name):profile?'Личный кабинет':'Рабочий кабинет';
+ const leads=workspaceProjects.filter(isLead);
+ const myProjects=workspaceProjects.filter(p=>isLead(p)||projectRoles[p.slug]?.members.includes(person)||tasks.some(t=>t.project===p.slug&&t.owner===person));
  const active=id=>tasks.filter(t=>t.project===id&&(t.state===1||t.state===2)).map(taskTile).join('')||'<small>Активных задач нет</small>';
- const navigation='<div class="topline"><h1>'+heading+'</h1><button class="quiet" data-action="logout">Выйти</button></div><p>'+escapeHtml(crew[person])+'</p><div class="toolbar"><a class="btn quiet" href="#/team">Все проекты</a><a class="btn quiet" href="#/team/mine">Мои задачи</a><a class="btn quiet" href="../#/">Главная сайта</a>'+
+ const navigation='<div class="topline"><h1>'+heading+'</h1><button class="quiet" data-action="logout">Выйти</button></div><p>'+escapeHtml(crew[person])+'</p><div class="toolbar"><a class="btn quiet" href="#/team/me">Мой кабинет</a><a class="btn quiet" href="#/team">Все проекты</a><a class="btn quiet" href="#/team/mine">Мои задачи</a>'+(leads.length?'<a class="btn" href="./licenses.html">Лицензии</a>':'')+'<a class="btn quiet" href="../#/">Главная сайта</a>'+
  (project||mine?'<button data-action="new">Новая задача</button>':'<button data-action="new-project">Добавить проект</button>')+'</div>';
+ if(profile){
+  const ownTasks=tasks.filter(t=>t.owner===person);
+  return navigation+'<section class="card"><h2>'+escapeHtml(crew[person])+'</h2><p>'+ (memberRole==='owner'?'Владелец NODEFORA':'Разработчик NODEFORA')+'</p><div class="toolbar"><span class="tag">Мои проекты: '+myProjects.length+'</span><span class="tag">Ведущий: '+leads.length+'</span><span class="tag">Активные задачи: '+ownTasks.filter(t=>t.state!==3).length+'</span></div></section><h2>Мои проекты</h2><div class="grid overview-grid">'+(myProjects.map(p=>'<article class="card"><h3>'+escapeHtml(p.name)+'</h3><p class="tag">'+(isLead(p)?'Ведущий разработчик':'Участник')+'</p><div class="toolbar"><a class="btn quiet" href="#/team/project/'+encodeURIComponent(p.slug)+'">Проект</a>'+(isLead(p)?'<a class="btn" href="./licenses.html?project='+encodeURIComponent(p.slug)+'">Лицензии</a>':'')+'</div></article>').join('')||'<p>Пока нет назначенных проектов.</p>')+'</div><h2>Мои задачи</h2>'+ (ownTasks.map(taskTile).join('')||'<p class="muted">Нет назначенных задач.</p>')+'<h2>Релизы моих проектов</h2>'+(noteRows(allNotes().filter(n=>myProjects.some(p=>p.slug===n[0])))||'<p class="muted">Релизов пока нет.</p>');
+ }
  if(!project&&!mine)return navigation+'<h2>Все проекты</h2><div class="grid overview-grid">'+workspaceProjects.map(p=>
  '<section class="card"><h3><a href="#/team/project/'+p.slug+'">'+escapeHtml(p.name)+'</a> <span data-unread-project="'+p.slug+'"></span></h3>'+(p.description?'<p class="project-summary">'+escapeHtml(projectSummary(p.description))+'</p>':'')+projectTeam(p.slug)+'<h4>Активные задачи</h4>'+active(p.slug)+'<a class="btn quiet" href="#/team/project/'+p.slug+'">Открыть проект</a></section>').join('')+'</div>';
  const boardHtml='<div class="board">'+states.map((state,i)=>'<section class="column"><h3>'+state+'</h3>'+board.filter(t=>t.state===i).map(taskTile).join('')+'</section>').join('')+'</div>';
  return navigation+(project?
  '<p style="white-space:pre-wrap">'+escapeHtml(project.description)+'</p>'+projectTeam(project.slug,true)+
- (project.lead_id===person?'<div class="toolbar"><button class="quiet" data-action="edit-project" data-project="'+project.slug+'">Настройки проекта</button><button class="quiet" data-action="archive-project" data-project="'+project.slug+'">Удалить проект</button></div>':'')+
+ (isLead(project)?'<a class="btn" href="./licenses.html?project='+encodeURIComponent(project.slug)+'">Управление лицензиями</a>':'')+
+ (memberRole==='owner'?'<div class="toolbar"><fieldset id="assign-lead"><legend>Ведущие разработчики</legend>'+activeMembers.map(m=>'<label><span><input type="checkbox" value="'+escapeHtml(m.user_id)+'" '+(leadIds(project).includes(m.user_id)?'checked':'')+'> '+escapeHtml(m.display_name)+'</span></label>').join('')+'</fieldset><button data-action="assign-lead" data-project="'+escapeHtml(project.slug)+'">Назначить</button></div>':'')+
+ (isLead(project)?'<div class="toolbar"><button class="quiet" data-action="edit-project" data-project="'+project.slug+'">Настройки проекта</button><button class="quiet" data-action="archive-project" data-project="'+project.slug+'">Удалить проект</button></div>':'')+
  '<h2>Патчноты проекта</h2>'+(noteRows(allNotes().filter(n=>n[0]===project.slug&&n[5]))||'<p class="muted">Патчнотов пока нет.</p>')+
  '<h2>Активные задачи</h2>'+active(project.slug)+'<h2>Доска проекта</h2>'+boardHtml+chatPage():
  '<h2>Мои задачи</h2><label>Проект<select id="project-filter">'+option('','Все проекты',projectFilter)+workProjects.map(id=>option(id,projectName(id),projectFilter)).join('')+'</select></label>'+boardHtml);
@@ -438,13 +448,10 @@ document.addEventListener('click',async e=>{
   if(!workProjects.includes(id))return;
   if(b.dataset.role==='status'){statusEditor(id);return}
   if(b.dataset.role==='patch'){patchEditor(id);return}
-  const role=projectRoles[id]??{lead:null,members:[]};
+  const role=projectRoles[id]??{leads:[],members:[]};
   b.disabled=true;
   try{
-   if(b.dataset.role==='lead'){
-    const query=db.from('nodefora_projects').update({lead_id:role.lead===person?null:person}).eq('slug',id);
-    checked(await (role.lead===null?query.is('lead_id',null):query.eq('lead_id',person)).select('slug').single());
-   }else if(role.members.includes(person)){
+   if(role.members.includes(person)){
     checked(await db.from('nodefora_participants').delete().eq('project_slug',id).eq('user_id',person));
    }else{
     checked(await db.from('nodefora_participants').insert({project_slug:id}));
@@ -454,10 +461,17 @@ document.addEventListener('click',async e=>{
   render();
   return;
  }
+ if(b.dataset.action==='assign-lead'&&memberRole==='owner'){
+  const select=document.querySelector('#assign-lead');
+  if(!select||!confirm('Передать права ведущего проекта? Доступ к лицензиям изменится сразу.'))return;
+  b.disabled=true;
+  try{checked(await db.rpc('nodefora_set_project_leads',{p_project:b.dataset.project,p_leads:[...select.querySelectorAll('input:checked')].map(x=>x.value)}));await refreshWorkspace(person);render()}catch(error){alert(error.message);b.disabled=false}
+  return;
+ }
  if(b.dataset.action==='new')edit();
  if(b.dataset.action==='new-project')editProject();
  if(b.dataset.action==='edit-project'||b.dataset.action==='archive-project'){
-  const project=workspaceProjects.find(p=>p.slug===b.dataset.project&&p.lead_id===person);
+  const project=workspaceProjects.find(p=>p.slug===b.dataset.project&&isLead(p));
   if(!project)return;
   if(b.dataset.action==='edit-project'){editProject(project);return}
   if(!confirm('Убрать проект «'+project.name+'» из кабинета и с сайта? Задачи и переписка сохранятся в архиве.'))return;
@@ -524,7 +538,7 @@ document.addEventListener('submit',async e=>{
   const {user}=checked(await db.auth.signInWithPassword({email:fields.get('email').trim(),password:fields.get('password')}));
   await refreshWorkspace(user.id);
   try{await refreshPublic()}catch(error){console.error(error)}
-  location.hash='/team';
+  location.hash='/team/me';
   render();
  }catch(error){status.textContent=error.message;button.disabled=false}
 });

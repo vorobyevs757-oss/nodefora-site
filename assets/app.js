@@ -75,9 +75,9 @@ function teamOverview(projectId){
  <div class="status-list">${listed.map(p=>{
   const entries=publicTeam.filter(entry=>entry.project_slug===p.id);
   if(!entries.length)return '';
-  const lead=entries.find(entry=>entry.leads_project);
+  const leads=entries.filter(entry=>entry.leads_project);
   const participants=entries.filter(entry=>!entry.leads_project);
-  return `<a class="status-item" href="${route('project',p.id)}"><span class="status-icon ${p.accent}">${projectIcon(p,20)}</span><span><b>${esc(p.name)}</b>${lead?`<small>Ведёт проект · ${esc(lead.display_name)}</small>`:''}${participants.length?`<small>Участвуют · ${participants.map(entry=>esc(entry.display_name)).join(', ')}</small>`:''}</span></a>`;
+  return `<a class="status-item" href="${route('project',p.id)}"><span class="status-icon ${p.accent}">${projectIcon(p,20)}</span><span><b>${esc(p.name)}</b>${leads.length?`<small>${leads.length>1?'Ведут проект':'Ведёт проект'} · ${leads.map(entry=>esc(entry.display_name)).join(', ')}</small>`:''}${participants.length?`<small>Участвуют · ${participants.map(entry=>esc(entry.display_name)).join(', ')}</small>`:''}</span></a>`;
  }).join('')}</div></section>`;
 }
 async function loadPublicWorkspace(){
