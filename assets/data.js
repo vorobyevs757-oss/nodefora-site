@@ -25,6 +25,7 @@ export const updates = [
     { id: 'telcore-materials', project: 'telcore', date: '2026-10-24', title: 'Работа с учётом материалов', text: 'Проверка операций с материалами заявок, журнала изменений и прав доступа.', kind: 'Разработка', public: true }
 ];
 export const milestones = [
+    { id: 'tc-regional-warehouse', project: 'telcore', title: 'Разработка региональных складов', done: false, description: 'Отдельный склад каждого региона, управление диспетчером, остатки, выдача и возврат, привязка расхода материалов к ПИР и СМР.' },
     { id: 'v202', project: 'venueos', title: 'QR-привязка оплаченного чека', done: true, description: 'Серверная интеграция с VENUEOS Loyalty проверена на стенде.' },
     { id: 'v202win', project: 'venueos', title: 'Приёмка обновления 2.0.2 Beta на Windows', done: false, description: 'Установка, POS, физический сканер и принтер требуют отдельной проверки.' },
     { id: 'loyalty01', project: 'project-d4140e23-1ea8-4394-abd8-f617375a884e', title: 'Первый APK Alpha DEMO', done: true, description: 'Собран debug APK 0.1.0; 18 автономных проверок правил начисления.' },
@@ -67,6 +68,7 @@ export const versionInfo = {
     telekompolia: { label: 'Без номера версии', note: 'Концепция и план первой играбельной версии' }
 };
 export const workItems = [
+    { id: 'tc-regional-warehouse', project: 'telcore', group: 'Новый модуль · Склад', title: 'Управление региональными складами', detail: 'В разработке: региональный склад под управлением диспетчера; учёт остатков, выдачи и возврата материалов бригадам и привязка затрат к заявкам ПИР/СМР. Функционал ещё не выпущен.', status: 'doing' },
     { id: 'vo202-01', project: 'venueos', group: '2.0.2 Beta · Loyalty', title: 'Привязка оплаченного чека и QR-карта гостя', detail: '14 стендовых сценариев API, защита от повторного начисления, возвраты и смешанная оплата.', status: 'done' },
     { id: 'vo202-02', project: 'venueos', group: '2.0.2 Beta · Windows', title: 'Приёмка обновления на Windows', detail: 'Сборки Server/POS готовы; установка, WinForms, реальный LAN, сканер и физическая печать пока не проверены.', status: 'doing' },
     { id: 'loyalty-01', project: 'project-d4140e23-1ea8-4394-abd8-f617375a884e', group: '0.1.0 Alpha DEMO', title: 'Android APK и демонстрационные сценарии', detail: 'Карта, история, баланс, демо-чеки и ваучеры; APK собран, 18 автономных проверок.', status: 'done' },
@@ -286,4 +288,5 @@ export const releases = [
             'История версий Android ведётся независимо от Web TestLab.'
         ] }
 ];
+
 
