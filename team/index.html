@@ -27,7 +27,176 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .inbox-trigger{animation:chat-pulse 1.7s ease-out 3}
 @keyframes chat-pulse{from{box-shadow:0 0 0 0 #57efc17a}to{box-shadow:0 0 0 12px transparent}}
 @media(prefers-reduced-motion:reduce){.inbox-trigger{animation:none}}
-.danger{background:#54272d;color:#ffd0d4}.danger:hover{background:#793740}.patch-actions{margin:8px 0 0}.overview-grid{align-items:start}.project-summary{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}</style>
+.danger{background:#54272d;color:#ffd0d4}.danger:hover{background:#793740}.patch-actions{margin:8px 0 0}.overview-grid{align-items:start}.project-summary{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+/* Mission Control — authenticated workspace */
+:root{--mc-bg:#0b101b;--mc-side:#0e1420;--mc-panel:#141c2b;--mc-panel-2:#111827;--mc-line:#29364c;--mc-text:#f2f5fc;--mc-muted:#9baac1;--mc-blue:#78a9ff;--mc-cyan:#49deed;--mc-green:#36d9a3;--mc-purple:#a995ff}
+body.mission,body.access{background:radial-gradient(ellipse at 20% 110%,#1b2144 0,transparent 45%),var(--mc-bg);color:var(--mc-text);font-size:14px;line-height:1.5}
+.mission{display:grid;grid-template-columns:220px minmax(0,1fr);align-items:start;min-height:100vh}
+.mission>header{grid-column:1;grid-row:1/3;position:sticky;top:0;height:100dvh;overflow:auto;background:linear-gradient(160deg,#0d131e,#11182a);border:0;border-right:1px solid var(--mc-line);z-index:15}
+.mission nav{max-width:none;padding:22px 12px;display:flex;align-items:stretch;flex-direction:column;gap:6px;min-height:100%;margin:0}
+.mission nav .brand,.access nav .brand{display:flex;align-items:center;gap:9px;color:#f4f7ff;letter-spacing:.025em;font-weight:850;font-size:19px;width:auto;padding:4px 6px 24px;margin:0;line-height:1.1}
+.mc-logo{display:inline-flex;align-items:center;justify-content:center;gap:4px;width:35px;height:35px;flex:none}
+.mc-logo i{display:block;width:9px;height:24px;transform:skew(-28deg);background:linear-gradient(160deg,#8edcff,#347afc);border-radius:1px}
+.mc-logo i:last-child{background:linear-gradient(160deg,#40e1ff,#5175e6)}
+.mc-brand-sub{display:block;color:var(--mc-muted);font-weight:500;letter-spacing:0;font-size:11px;margin-top:5px}
+.mission nav a:not(.brand){display:flex;align-items:center;gap:13px;padding:12px;border-radius:8px;color:#c0ccde;font-size:14px;font-weight:550}
+.mission nav a[aria-current],.mission nav a:not(.brand):hover{background:linear-gradient(100deg,#21345e,#1a2948);color:#f5f8ff}
+.mission nav a[aria-current] svg{color:#68d8ff}
+.mc-icon{width:20px;height:20px;flex:none;vertical-align:middle}
+.mc-side-team{border-top:1px solid var(--mc-line);margin:18px 8px 0;padding-top:16px}
+.mc-side-label{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--mc-muted);text-transform:uppercase;letter-spacing:.055em;margin-bottom:12px}
+.mc-person{display:flex;align-items:center;gap:9px;margin:12px 0;color:#d7e0f2;min-width:0}
+.mc-person span:last-child{overflow-wrap:anywhere}
+.mc-initial{display:inline-grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;background:#293853;color:#dce8ff;font-weight:700;font-size:12px}
+.mc-side-bottom{margin-top:auto;border-top:1px solid var(--mc-line);padding-top:10px;display:grid;gap:3px}
+.mission main{grid-column:2;max-width:none;width:100%;min-width:0;min-height:calc(100vh - 50px);padding:20px clamp(16px,2vw,34px) 28px}
+.mission footer{grid-column:2;max-width:none;width:100%;padding:14px clamp(16px,2vw,34px);color:var(--mc-muted);border-color:var(--mc-line);font-size:12px}
+.mc-topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px;min-width:0}
+.mc-topbar h1,.mission h1,.access h1{font-size:clamp(26px,2.35vw,37px);line-height:1.14;letter-spacing:-.035em;margin:0}
+.mc-topbar p{color:var(--mc-muted);margin:5px 0 0;font-size:13px}
+.mc-top-actions{display:flex;gap:15px;align-items:center;flex-shrink:0}
+.mc-top-date,.mc-notification{display:flex;align-items:center;gap:8px;color:#d4dff0}
+.mc-notification{border-left:1px solid var(--mc-line);padding-left:14px}
+.mc-notification span{min-width:15px;color:#d1c4ff;font-weight:700}
+.mc-profile{display:flex;align-items:center;gap:7px;color:#c8d6f0}
+.mission .btn,.mission button,.access button{background:#3879ef;color:white;padding:9px 14px;border-radius:7px;font-size:13px;font-weight:650;border:1px solid transparent;line-height:1.45}
+.mission .btn:hover,.mission button:hover,.access button:hover{background:#4989f7;text-decoration:none}
+.mission .quiet,.mission .btn.quiet{background:#202d45;color:#d7e5ff;border-color:#334360}
+.mission .quiet:hover{background:#2b3b59}
+.mission .danger{background:#482435;color:#ffb9c9;border-color:#71344b}
+.mission .danger:hover{background:#653047}
+.mission button:disabled,.access button:disabled{opacity:.5;cursor:default}
+.mission .card,.mission .column,.mission .row,.mission .hero,.mission .journal{background:var(--mc-panel);border:1px solid var(--mc-line);border-radius:11px;min-width:0}
+.mission .card,.mission .column,.mission .row{padding:17px}
+.mission .card:hover{border-color:var(--mc-line)}
+.mission a.card:hover{border-color:var(--mc-blue);text-decoration:none}
+.mission .muted,.mission small,.mission footer,.access .muted{color:var(--mc-muted)}
+.mission h2{font-size:20px;letter-spacing:-.015em;margin:0 0 13px}
+.mission h3{font-size:15px;margin:0 0 8px}
+.mission .card h3{margin-top:0}
+.mission h4{margin:14px 0 6px;font-size:13px;color:var(--mc-muted)}
+.mission input,.mission select,.mission textarea,.mission dialog,.access input{color:var(--mc-text);background:#0e1625;border:1px solid #35445d;border-radius:7px}
+.mission dialog{background:#172132;border-color:#42536e}
+.mission dialog::backdrop{background:#050915bc;backdrop-filter:blur(3px)}
+.mission input:focus-visible,.mission button:focus-visible,.mission a:focus-visible,.mission select:focus-visible,.mission textarea:focus-visible,.access input:focus-visible{outline:2px solid var(--mc-cyan);outline-offset:3px}
+.mission .tag{background:#273650;color:#ceddff;font-size:12px}
+.mission .avatar{background:#2b3d5b;color:#cce2ff}
+.mission .toolbar{margin:10px 0;gap:8px}
+.mission .grid{grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr));gap:13px}
+.mission .detail{max-width:100%}
+.mission .task{background:#142032;border:1px solid #2a3b55;color:#e8efff;padding:10px 11px;overflow-wrap:anywhere;font-weight:600}
+.mission .task:hover{background:#20314d;border-color:#45648f}
+.mission .task small{color:#a7b8d1;font-size:11px;margin-top:3px;font-weight:400}
+.mc-panel{background:linear-gradient(155deg,#171f2f,#111724);border:1px solid var(--mc-line);border-radius:12px;overflow:hidden;min-width:0}
+.mc-panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 17px;border-bottom:1px solid var(--mc-line);flex-wrap:wrap}
+.mc-panel-head h2{margin:0}
+.mc-link{color:#ad9cff;font-size:13px;font-weight:650;white-space:nowrap}
+.mc-metrics{display:grid;grid-template-columns:minmax(205px,1.35fr) repeat(4,minmax(105px,1fr));gap:0;padding:20px 5px;margin-bottom:18px;border:1px solid #3e5688;border-radius:12px;background:radial-gradient(ellipse at 28% 120%,#283c81 0,transparent 55%),linear-gradient(110deg,#1a2540,#151b2d 45%,#111725)}
+.mc-metric{position:relative;min-width:0;padding:3px 18px;border-left:1px solid #455571;display:flex;flex-direction:column;justify-content:center}
+.mc-metric:first-child{border:0;padding:0 20px}
+.mc-metric-label{display:flex;align-items:center;gap:8px;font-size:13px;color:#d3deef}
+.mc-metric-label svg{color:var(--mc-blue)}
+.mc-metric strong{display:block;font-size:32px;font-weight:750;letter-spacing:-.03em;line-height:1.1;margin-top:8px;font-variant-numeric:tabular-nums}
+.mc-metric:first-child strong{font-size:21px;line-height:1.25;margin:5px 0}
+.mc-metric small{font-size:12px}
+.mc-metric-kicker{font-size:10px;text-transform:uppercase;letter-spacing:.12em;color:#c0d0f4}
+.mc-dashboard{display:grid;grid-template-columns:minmax(0,1.95fr) minmax(260px,1fr);gap:16px;margin-bottom:17px}
+.mc-dashboard-side{display:grid;gap:16px;align-content:start}
+.mc-table-wrap{overflow:auto}
+.mc-table{border-collapse:collapse;width:100%;min-width:660px;font-size:12px}
+.mc-table th,.mc-table td{text-align:left;padding:13px 11px;border-bottom:1px solid #263247;vertical-align:middle}
+.mc-table th:first-child,.mc-table td:first-child{padding-left:17px}
+.mc-table th:last-child,.mc-table td:last-child{padding-right:17px}
+.mc-table th{font-weight:600;color:#aebbd4;background:#171f2e;white-space:nowrap}
+.mc-table tr:last-child td{border-bottom:0}
+.mc-table tr:hover td{background:#ffffff03}
+.mc-project{display:flex;align-items:center;gap:10px;min-width:130px}
+.mc-project-icon{width:37px;height:37px;border-radius:10px;background:#24365e;color:#87b0ff;display:grid;place-items:center;flex:none}
+.mc-project-icon.c1{background:#243956;color:#61d8fb}.mc-project-icon.c2{background:#37305b;color:#b9a8ff}.mc-project-icon.c3{background:#123c40;color:#6dedcc}
+.mc-project strong{font-size:14px;display:block;overflow-wrap:anywhere}
+.mc-project small{display:block;max-width:150px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:11px}
+.mc-stage{display:inline-flex;gap:6px;align-items:center;border-radius:14px;padding:4px 8px;background:#193d3e;color:#98ebd3;font-size:11px;max-width:125px;overflow-wrap:anywhere}
+.mc-stage:before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+.mc-stage.none{background:#253147;color:#a9b8cd}
+.mc-version{background:#283449;color:#dce8fb;border-radius:12px;padding:4px 8px;white-space:nowrap}
+.mc-progress{min-width:75px}
+.mc-progress b{font-size:12px}
+.mc-progress-track{margin-top:5px;border-radius:8px;background:#32405a;height:7px;overflow:hidden}
+.mc-progress-track i{display:block;height:100%;background:linear-gradient(90deg,#34c9fb,#46ebd3);border-radius:8px}
+.mc-events{padding:0 15px}
+.mc-event{display:flex;align-items:flex-start;gap:10px;padding:12px 0;border-bottom:1px solid #283348;min-width:0}
+.mc-event:last-child{border:0}
+.mc-event .mc-project-icon{width:33px;height:33px}
+.mc-event-content{min-width:0;flex:1}
+.mc-event-content strong{display:block;line-height:1.35;overflow-wrap:anywhere;font-size:13px}
+.mc-event-content small{display:block;margin-top:3px}
+.mc-event time{color:var(--mc-muted);font-size:11px;white-space:nowrap}
+.mc-empty{color:var(--mc-muted);margin:0;padding:16px;font-size:13px}
+.mc-chart{padding:14px 17px 12px}
+.mc-chart-total{display:flex;align-items:baseline;justify-content:space-between;color:var(--mc-muted);font-size:12px;margin-bottom:12px}
+.mc-chart-total strong{font-size:23px;color:var(--mc-text)}
+.mc-bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}
+.mc-bar-item{text-align:center;color:var(--mc-muted);font-size:10px}
+.mc-bar-track{height:88px;display:flex;flex-direction:column;justify-content:end;align-items:center;border-bottom:1px solid #45526a;background:repeating-linear-gradient(to top,transparent 0,transparent 21px,#253249 22px,#253249 23px)}
+.mc-bar-track i{display:block;min-height:2px;border-radius:4px 4px 0 0;width:68%;background:linear-gradient(180deg,#92a0ff,#427ef4)}
+.mc-bar-item b{display:block;color:#dce5f9;font-size:11px}
+.mc-board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:14px}
+.mc-kanban{min-width:0;border:1px solid #405170;background:#141d2c;border-radius:9px;overflow:hidden}
+.mc-kanban:nth-child(2){border-color:#285b8e;background:#112238}.mc-kanban:nth-child(3){border-color:#584589;background:#1e1c35}.mc-kanban:nth-child(4){border-color:#28644f;background:#122a28}
+.mc-kanban h3{margin:0;padding:10px 11px;display:flex;align-items:center;gap:7px;background:#2b3b53;color:#e6edfb;font-size:13px}
+.mc-kanban h3 strong{margin-left:auto;font-size:16px;line-height:1}
+.mc-kanban:nth-child(2) h3{background:#1e4065}.mc-kanban:nth-child(2) svg{color:#5de4ff}
+.mc-kanban:nth-child(3) h3{background:#3d3168}.mc-kanban:nth-child(3) svg{color:#c2a6ff}
+.mc-kanban:nth-child(4) h3{background:#18533f}.mc-kanban:nth-child(4) svg{color:#65ebbb}
+.mc-kanban-body{padding:4px 9px 9px}
+.mc-kanban .task{background:#ffffff05;border:0;border-bottom:1px solid #ffffff0d;border-radius:4px;font-size:12px;margin:3px 0}
+.mc-kanban .task:hover{background:#ffffff12}
+.mc-kanban .mc-empty{padding:9px 4px;font-size:12px}
+.mc-more{display:block;color:var(--mc-muted);font-size:11px;padding:7px 4px}
+.mc-section{margin-bottom:18px}
+.mc-project-header{display:grid;grid-template-columns:1fr auto;gap:15px;padding:19px;margin-bottom:18px;align-items:start}
+.mc-project-header .mc-project-icon{height:49px;width:49px}
+.mc-project-main{display:flex;gap:14px;align-items:start;min-width:0}
+.mc-project-main p{margin:7px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.mc-project-header .toolbar{margin:0;justify-content:flex-end}
+.mc-project-info{padding:16px 18px;min-width:0}
+.mc-project-info fieldset{border:1px solid #374762;border-radius:8px;margin:0;padding:8px 12px}
+.mc-project-info fieldset label{display:inline-flex;margin:4px 12px 4px 0}
+.mc-project-lower{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(260px,1fr);gap:16px;align-items:start}
+.mc-project-lower .mc-panel{padding:17px}
+.mc-project-lower .row{background:#101a2a;border-color:#29374a}
+.mc-project-lower .card{background:linear-gradient(155deg,#171f2f,#111724)}
+.mission #chat-messages .row{padding:10px 12px;font-size:13px}
+.mission #chat-messages time{color:var(--mc-muted);font-size:11px}
+.mission .inbox-panel{background:#172234;border-color:#3a4d6e}
+.mission .inbox-trigger,.mission .unread-count{background:#8d7cf6;color:#fff}
+.mc-filter{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.mc-filter label{margin:0;min-width:min(250px,100%)}
+.mc-filter .toolbar{margin-left:auto}
+.mc-team-card{display:flex;align-items:center;gap:12px}
+.mc-team-card .mc-initial{width:45px;height:45px;font-size:16px}
+.mc-team-card h3,.mc-team-card p{margin:0}
+.mc-team-projects{margin-top:14px;display:grid;gap:7px}
+.mc-team-projects a{color:#b6caff}
+.access>header{background:#101727;border-color:var(--mc-line)}
+.access nav{padding:18px 24px}
+.access nav .brand{padding:0;margin-right:auto}
+.access nav a:not(.brand){color:#c7d5ed}
+.access nav a[aria-current],.access nav a:not(.brand):hover{background:#24365a;color:white}
+.access main{display:grid;place-items:center;min-height:calc(100vh - 140px);padding:34px 18px;max-width:100%}
+.mc-login{width:min(450px,100%);padding:35px;background:linear-gradient(145deg,#19253d,#121b2b);border:1px solid #344764;border-radius:16px;box-shadow:0 25px 70px #05091580}
+.mc-login .mc-logo{margin-bottom:14px}
+.mc-login p{color:var(--mc-muted);margin:9px 0 25px}
+.mc-login label{margin-bottom:16px}
+.mc-login button{width:100%;padding:12px}
+.mc-login [role=status]{margin:12px 0;color:#ffc2cd}
+.access footer{border-color:var(--mc-line);color:var(--mc-muted)}
+@media(max-width:1250px){.mc-dashboard{grid-template-columns:minmax(0,1fr)}.mc-dashboard-side{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:1100px){.mission{grid-template-columns:190px minmax(0,1fr)}.mc-metrics{grid-template-columns:repeat(4,minmax(0,1fr));padding:15px 0}.mc-metric:first-child{grid-column:1/-1;padding:0 17px 14px;border-bottom:1px solid #3b4b66;margin:0 0 13px}.mc-metric:nth-child(2){border-left:0}.mc-top-date{display:none}.mc-board{grid-template-columns:repeat(2,minmax(0,1fr))}.mc-project-lower{grid-template-columns:1fr}}
+@media(max-width:760px){.mission{display:block}.mission>header{position:relative;height:auto;overflow:visible;border-right:0;border-bottom:1px solid var(--mc-line)}.mission nav{display:flex;flex-direction:row;flex-wrap:wrap;gap:4px;padding:12px;min-height:0}.mission nav .brand{width:100%;padding:2px 4px 7px}.mission nav a:not(.brand){font-size:12px;padding:8px;gap:6px}.mission nav a:not(.brand) svg{width:17px;height:17px}.mc-side-team{display:none}.mc-side-bottom{display:contents}.mission main{padding:16px 12px}.mc-topbar{align-items:start;margin-bottom:15px}.mc-top-actions{gap:7px}.mc-top-actions .mc-profile span:not(.mc-initial){display:none}.mc-notification{border:0;padding:0}.mc-topbar p{font-size:12px}.mc-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.mc-metric{padding:11px 16px}.mc-metric:nth-child(4){border:0}.mc-metric strong{font-size:26px}.mc-dashboard-side{grid-template-columns:1fr}.mc-project-header{grid-template-columns:1fr}.mc-project-header .toolbar{justify-content:start}.mc-panel-head{padding:13px}.mc-panel-head h2{font-size:17px}.mc-board{padding:9px;gap:8px}.mc-kanban h3{font-size:12px;padding:8px 7px}.mc-kanban h3 svg{width:16px;height:16px}.mc-login{padding:24px}.mc-top-actions .mc-logout{padding:6px 9px;font-size:12px}}
+@media(max-width:390px){.mc-board{grid-template-columns:1fr}.mc-topbar{flex-wrap:wrap}.mc-topbar h1{font-size:25px}}
+
+</style>
 <header><nav id="nav"></nav></header><main id="main"></main><footer>NODEFORA v3.5.8 · Сергей Воробьёв</footer>
 <div id="team-inbox"></div><dialog id="editor"></dialog>
 <script src="./vendor/supabase.js"></script>
@@ -161,6 +330,7 @@ function renderInbox(){
   const count=person?unreadByProject[item.dataset.unreadProject]:0;
   item.innerHTML=count?'<span class="unread-count" aria-label="Непрочитанных сообщений: '+count+'">'+count+'</span>':'';
  }
+ for(const item of document.querySelectorAll('[data-mc-unread]'))item.textContent=String(mcUnread());
  const signature=JSON.stringify(entries.map(([id,count])=>[id,count,projectName(id)]));
  if(signature===inboxSignature)return;
  inboxSignature=signature;
@@ -324,34 +494,138 @@ function projectSummary(description){
  const excerpt=text.slice(0,109).replace(/\s+\S*$/,'').trimEnd();
  return (excerpt||text.slice(0,109))+'…';
 }
+/* Mission Control views. All data and permissions use the existing workspace state. */
+const mcPaths={
+ home:'<path d="M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
+ projects:'<path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/>',
+ tasks:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/>',
+ release:'<path d="m8 16-4 4 1-5 4-4m7 5-1 4-4 1 4-4M9 15c-1-1-2-2-2-4 2-5 7-8 14-8 0 7-3 12-8 14-2 0-3-1-4-2Z"/><circle cx="16" cy="8" r="2"/>',
+ code:'<path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18"/>',
+ people:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-4m-3-12a4 4 0 0 1 0 8"/><circle cx="9" cy="7" r="4"/>',
+ calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+ bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',
+ chat:'<path d="M21 11a8 8 0 0 1-8 8H5l-3 3V11a8 8 0 0 1 8-8h3a8 8 0 0 1 8 8Z"/><path d="M7 11h.01M12 11h.01M17 11h.01"/>',
+ lock:'<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+ user:'<circle cx="12" cy="8" r="4"/><path d="M3 21v-2a7 7 0 0 1 7-7h4a7 7 0 0 1 7 7v2"/>',
+ external:'<path d="M14 3h7v7m0-7L10 14M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5"/>',
+ document:'<path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6"/>',
+ play:'<path d="m5 3 15 9-15 9z"/>',
+ search:'<circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/>',
+ check:'<path d="m4 12 5 5L20 6"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>',
+ network:'<path d="m12 9-5 12m5-12 5 12M9 17h6M7 3a7 7 0 0 0 0 10m10-10a7 7 0 0 1 0 10"/><circle cx="12" cy="8" r="2"/>',
+ flask:'<path d="M9 3h6M10 3v7L4 20h16l-6-10V3M7 15h10"/>',
+ monitor:'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4m-5 0h10"/>',
+ gear:'<circle cx="12" cy="12" r="3"/><path d="m10 3-.6 3.1L7 7.5 4 6.5l-2 3.4 2.4 2.1L4 15l-2 1.8L4 20l3-1 2.4 1.4.6 2.6h4l.6-2.6L17 19l3 1 2-3.2-2-1.8-.4-3L22 9.9l-2-3.4-3 1-2.4-1.4L14 3z"/>'
+};
+const mcIcon=name=>'<svg class="mc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(mcPaths[name]??mcPaths.projects)+'</svg>';
+const mcLogo='<span class="mc-logo" aria-hidden="true"><i></i><i></i></span>';
+const mcInitial=name=>'<span class="mc-initial" aria-hidden="true">'+escapeHtml(String(name??'').trim().split(/\s+/).slice(0,2).map(n=>n[0]??'').join('').toUpperCase()||'Н')+'</span>';
+const mcHref=id=>'#/team/project/'+encodeURIComponent(id);
+const mcTasks=()=>tasks.filter(t=>workProjects.includes(t.project));
+const mcNotes=()=>allNotes().filter(n=>workProjects.includes(n[0])&&n[5]);
+const mcUnread=()=>Object.entries(unreadByProject).filter(([id])=>workProjects.includes(id)).reduce((sum,[,n])=>sum+Number(n||0),0);
+function mcNav(route){
+ const current=route[0]==='team'?(route[1]==='project'?'projects':route[1]??'overview'):route[0];
+ const links=[['overview','Обзор','home','#/team'],['projects','Проекты','projects','#/team/projects'],['tasks','Задачи','tasks','#/team/tasks'],['mine','Мои задачи','user','#/team/mine'],['updates','Патчноты','code','#/updates'],['developers','Команда','people','#/developers']];
+ const link=([id,label,icon,href])=>'<a href="'+href+'"'+(current===id?' aria-current="page"':'')+'>'+mcIcon(icon)+escapeHtml(label)+'</a>';
+ return '<a class="brand" href="#/team">'+mcLogo+'<span>NODEFORA<small class="mc-brand-sub">Инженерная платформа</small></span></a>'+links.map(link).join('')+
+  '<div class="mc-side-team"><div class="mc-side-label"><span>Команда</span><span>'+activeMembers.length+'</span></div>'+activeMembers.map(m=>'<div class="mc-person">'+mcInitial(m.display_name)+'<span>'+escapeHtml(m.display_name)+'</span></div>').join('')+'</div>'+
+  '<div class="mc-side-bottom">'+(workspaceProjects.some(isLead)?'<a href="./licenses.html">'+mcIcon('lock')+'Лицензии</a>':'')+link(['me','Мой кабинет','user','#/team/me'])+'<a href="../#/" >'+mcIcon('external')+'Главная сайта</a></div>';
+}
+function mcTop(title,subtitle=''){
+ const date=new Date().toLocaleDateString('ru-RU',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+ return '<div class="mc-topbar"><div><h1>'+escapeHtml(title)+'</h1>'+(subtitle?'<p>'+escapeHtml(subtitle)+'</p>':'')+'</div><div class="mc-top-actions"><span class="mc-top-date">'+mcIcon('calendar')+escapeHtml(date)+'</span><span class="mc-notification" title="Непрочитанные сообщения">'+mcIcon('bell')+'<span data-mc-unread>'+mcUnread()+'</span></span><a class="mc-profile" href="#/team/me" title="Мой кабинет">'+mcInitial(crew[person])+'<span>'+escapeHtml(String(crew[person]??'').split(' ')[0])+'</span></a><button class="quiet mc-logout" data-action="logout">Выйти</button></div></div>';
+}
+function mcProjectIcon(p,i){
+ const id=String(p.slug).toLowerCase();
+ const icon=id.includes('tel')?'network':id.includes('test')?'flask':id.includes('esta')?'gear':id.includes('sim')?'monitor':'projects';
+ return '<span class="mc-project-icon c'+(i%4)+'">'+mcIcon(icon)+'</span>';
+}
+function mcTable(){
+ const rows=workspaceProjects.map((p,i)=>{
+  const st=projectStatus[p.slug],list=mcTasks().filter(t=>t.project===p.slug),done=list.filter(t=>t.state===3).length;
+  const progress=list.length?Math.round(done/list.length*100):null;
+  const last=mcNotes().find(n=>n[0]===p.slug&&n[6]);
+  const leads=leadIds(p).map(id=>crew[id]).filter(Boolean);
+  return '<tr><td><a class="mc-project" href="'+mcHref(p.slug)+'">'+mcProjectIcon(p,i)+'<span><strong>'+escapeHtml(p.name)+' <span data-unread-project="'+escapeHtml(p.slug)+'"></span></strong><small title="'+escapeHtml(p.description??'')+'">'+escapeHtml(projectSummary(p.description)||'')+'</small></span></a></td>'+
+  '<td>'+(st?.version?'<span class="mc-version">'+escapeHtml(st.version)+'</span>':'—')+'</td><td><span class="mc-stage'+(!st?.stage?' none':'')+'">'+escapeHtml(st?.stage||'Не указан')+'</span></td><td>'+escapeHtml(leads.join(', ')||'Не назначен')+'</td>'+
+  '<td><div class="mc-progress" title="'+done+' из '+list.length+' задач завершено">'+(progress===null?'—':'<b>'+progress+'%</b><div class="mc-progress-track"><i style="width:'+progress+'%"></i></div>')+'</div></td>'+
+  '<td>'+(last?'<time datetime="'+escapeHtml(dateValue(last[6]))+'">'+escapeHtml(displayPatchDate(last[6]))+'</time>':'—')+'</td></tr>';
+ }).join('');
+ return '<div class="mc-table-wrap"><table class="mc-table"><thead><tr><th>Проект</th><th>Версия</th><th>Статус</th><th>Руководитель</th><th>Прогресс</th><th>Релиз</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+(!rows?'<p class="mc-empty">Пока нет активных проектов.</p>':'');
+}
+function mcBoard(list,preview=false){
+ const icons=['document','play','search','check'];
+ return '<div class="mc-board">'+states.map((state,i)=>{
+  const items=list.filter(t=>t.state===i);
+  return '<section class="mc-kanban"><h3>'+mcIcon(icons[i])+escapeHtml(state)+'<strong>'+items.length+'</strong></h3><div class="mc-kanban-body">'+(items.slice(0,preview?3:items.length).map(taskTile).join('')||'<p class="mc-empty">Нет задач</p>')+(preview&&items.length>3?'<a class="mc-more" href="#/team/tasks">Ещё '+(items.length-3)+' задач</a>':'')+'</div></section>';
+ }).join('')+'</div>';
+}
+function mcRecent(){
+ return '<div class="mc-events">'+(mcNotes().slice(0,4).map(n=>'<a class="mc-event" href="'+mcHref(n[0])+'"><span class="mc-project-icon">'+mcIcon('release')+'</span><span class="mc-event-content"><strong>'+escapeHtml(n[1])+'</strong><small>'+escapeHtml(projectName(n[0])+' · '+(n[4]??''))+'</small></span>'+(n[6]?'<time datetime="'+escapeHtml(dateValue(n[6]))+'">'+escapeHtml(displayPatchDate(n[6]).slice(0,5))+'</time>':'')+'</a>').join('')||'<p class="mc-empty">Релизов пока нет.</p>')+'</div>';
+}
+function mcWeek(){
+ const notes=mcNotes(),days=Array.from({length:7},(_,i)=>{
+  const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-6+i);
+  const date=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+  return {label:d.toLocaleDateString('ru-RU',{weekday:'short'}),date:d.toLocaleDateString('ru-RU',{day:'numeric',month:'numeric'}),count:notes.filter(n=>dateValue(n[6])===date).length};
+ });
+ const max=Math.max(1,...days.map(d=>d.count)),total=days.reduce((s,d)=>s+d.count,0);
+ return '<div class="mc-chart"><div class="mc-chart-total"><strong>'+total+' <small>релизов</small></strong><span>За 7 дней</span></div><div class="mc-bars" role="img" aria-label="'+escapeHtml(days.map(d=>d.date+': '+d.count).join('; '))+'">'+days.map(d=>'<div class="mc-bar-item"><div class="mc-bar-track"><b>'+d.count+'</b><i style="height:'+Math.round(d.count/max*78)+'%"></i></div><b>'+escapeHtml(d.label)+'</b>'+escapeHtml(d.date)+'</div>').join('')+'</div></div>';
+}
+function mcOverview(){
+ const list=mcTasks(),open=list.filter(t=>t.state!==3).length;
+ const metric=(icon,label,value,extra='')=>'<div class="mc-metric"><span class="mc-metric-label">'+mcIcon(icon)+label+'</span><strong'+(icon==='chat'?' data-mc-unread':'')+'>'+value+'</strong>'+(extra?'<small>'+extra+'</small>':'')+'</div>';
+ return mcTop('Центр разработки','Mission Control · NODEFORA')+
+ '<section class="mc-metrics"><div class="mc-metric"><span class="mc-metric-kicker">Рабочая область</span><strong>'+escapeHtml(crew[person]??'Команда NODEFORA')+'</strong><small>'+activeMembers.length+' участников команды</small></div>'+
+ metric('projects','Проекты',workspaceProjects.length,'Активные')+metric('tasks','Задачи',list.length,open+' незавершённых')+metric('release','Релизы',mcNotes().length,'Опубликовано')+metric('chat','Сообщения',mcUnread(),'Непрочитанные')+'</section>'+
+ '<div class="mc-dashboard"><section class="mc-panel"><div class="mc-panel-head"><h2>Активные проекты</h2><a class="mc-link" href="#/team/projects">Все проекты →</a></div>'+mcTable()+'</section><div class="mc-dashboard-side"><section class="mc-panel"><div class="mc-panel-head"><h2>Последние релизы</h2><a class="mc-link" href="#/updates">Все →</a></div>'+mcRecent()+'</section><section class="mc-panel"><div class="mc-panel-head"><h2>Активность релизов</h2></div>'+mcWeek()+'</section></div></div>'+
+ '<section class="mc-panel"><div class="mc-panel-head"><h2>Задачи по статусам</h2><a class="mc-link" href="#/team/tasks">Перейти к доске →</a></div>'+mcBoard(list,true)+'</section>';
+}
+function mcProjectList(){
+ return mcTop('Проекты','Управление разработкой')+'<div class="toolbar"><button data-action="new-project">'+mcIcon('plus')+' Добавить проект</button></div><section class="mc-panel mc-section">'+mcTable()+'</section><div class="grid overview-grid">'+workspaceProjects.map((p,i)=>'<article class="card"><div class="mc-project">'+mcProjectIcon(p,i)+'<h3><a href="'+mcHref(p.slug)+'">'+escapeHtml(p.name)+'</a> <span data-unread-project="'+escapeHtml(p.slug)+'"></span></h3></div>'+(p.description?'<p class="project-summary">'+escapeHtml(projectSummary(p.description))+'</p>':'')+projectTeam(p.slug)+'<a class="btn quiet" href="'+mcHref(p.slug)+'">Открыть проект →</a></article>').join('')+'</div>';
+}
+function mcAllTasks(mine){
+ if(projectFilter&&!workProjects.includes(projectFilter))projectFilter='';
+ const list=mcTasks().filter(t=>(!mine||t.owner===person)&&(!projectFilter||t.project===projectFilter));
+ return mcTop(mine?'Мои задачи':'Задачи',mine?'Назначенные вам задачи':'Доска всех проектов')+'<div class="mc-filter"><label>Проект<select id="project-filter">'+option('','Все проекты',projectFilter)+workProjects.map(id=>option(id,projectName(id),projectFilter)).join('')+'</select></label><div class="toolbar"><button data-action="new"'+(!workProjects.length?' disabled':'')+'>'+mcIcon('plus')+' Новая задача</button></div></div><section class="mc-panel">'+mcBoard(list)+'</section>';
+}
+function mcTeam(){
+ return mcTop('Команда','Участники NODEFORA')+'<div class="grid team-grid">'+activeMembers.map(m=>{
+  const own=workspaceProjects.filter(p=>leadIds(p).includes(m.user_id)||projectRoles[p.slug]?.members.includes(m.user_id));
+  return '<article class="card"><div class="mc-team-card">'+mcInitial(m.display_name)+'<div><h3>'+escapeHtml(m.display_name)+'</h3><p class="muted">'+(m.role==='owner'?'Владелец':'Разработчик')+'</p></div></div><div class="mc-team-projects">'+(own.map(p=>'<a href="'+mcHref(p.slug)+'">'+escapeHtml(p.name)+' · '+(leadIds(p).includes(m.user_id)?'Ведущий':'Участник')+'</a>').join('')||'<small>Нет назначенных проектов</small>')+'</div></article>';
+ }).join('')+'</div>';
+}
+function mcProjectDetail(project){
+ const id=project.slug,st=projectStatus[id],list=mcTasks().filter(t=>t.project===id);
+ const ownerControls=memberRole==='owner'?'<div class="toolbar"><fieldset id="assign-lead"><legend>Ведущие разработчики</legend>'+activeMembers.map(m=>'<label><span><input type="checkbox" value="'+escapeHtml(m.user_id)+'" '+(leadIds(project).includes(m.user_id)?'checked':'')+'> '+escapeHtml(m.display_name)+'</span></label>').join('')+'</fieldset><button data-action="assign-lead" data-project="'+escapeHtml(id)+'">Назначить</button></div>':'';
+ return mcTop(project.name,'Проекты / '+project.name)+'<section class="mc-panel mc-project-header"><div class="mc-project-main">'+mcProjectIcon(project,workspaceProjects.indexOf(project))+'<div><span class="mc-version">'+escapeHtml(st?.version||'Версия не указана')+'</span> <span class="mc-stage'+(!st?.stage?' none':'')+'">'+escapeHtml(st?.stage||'Статус не указан')+'</span>'+(project.description?'<p>'+escapeHtml(project.description)+'</p>':'')+'</div></div><div class="toolbar"><button data-action="new">'+mcIcon('plus')+' Новая задача</button>'+(isLead(project)?'<a class="btn quiet" href="./licenses.html?project='+encodeURIComponent(id)+'">Лицензии</a>':'')+'</div></section>'+
+ '<section class="mc-panel mc-section mc-project-info"><h2>Команда проекта</h2>'+projectTeam(id,true)+ownerControls+(isLead(project)?'<div class="toolbar"><button class="quiet" data-action="edit-project" data-project="'+escapeHtml(id)+'">Настройки проекта</button><button class="danger" data-action="archive-project" data-project="'+escapeHtml(id)+'">Удалить проект</button></div>':'')+'</section>'+
+ '<section class="mc-panel mc-section"><div class="mc-panel-head"><h2>Доска проекта</h2><span class="muted">'+list.length+' задач</span></div>'+mcBoard(list)+'</section>'+
+ '<div class="mc-project-lower"><section class="mc-panel"><h2>Патчноты проекта</h2>'+(noteRows(allNotes().filter(n=>n[0]===id&&n[5]))||'<p class="muted">Патчнотов пока нет.</p>')+'</section>'+chatPage()+'</div>';
+}
+
 function team(route){
- if(loading)return '<h1>Рабочий кабинет</h1><p role="status">Проверяем вход…</p>';
- if(person===null)return '<div class="detail"><h1>Рабочий кабинет</h1><form id="login"><label>Email<input type="email" name="email" required autocomplete="username"></label><label>Пароль<input type="password" name="password" required autocomplete="current-password"></label><p role="status" id="login-status">'+escapeHtml(loadError)+'</p><button '+(!db?'disabled':'')+'>Войти</button></form></div>';
- const mine=route[1]==='mine', profile=route[1]==='me';
- const project=route[1]==='project'?workspaceProjects.find(p=>p.slug===route[2]):null;
- const board=tasks.filter(t=>project?t.project===project.slug:mine&&workProjects.includes(t.project)&&t.owner===person&&(!projectFilter||t.project===projectFilter));
- const heading=project?escapeHtml(project.name):profile?'Личный кабинет':'Рабочий кабинет';
+ if(loading)return '<div class="mc-login">'+mcLogo+'<h1>Рабочий кабинет</h1><p role="status">Проверяем вход…</p></div>';
+ if(person===null)return '<div class="mc-login">'+mcLogo+'<h1>Mission Control</h1><p>Вход в рабочий кабинет NODEFORA</p><form id="login"><label>Email<input type="email" name="email" required autocomplete="username"></label><label>Пароль<input type="password" name="password" required autocomplete="current-password"></label><p role="status" id="login-status">'+escapeHtml(loadError)+'</p><button '+(!db?'disabled':'')+'>Войти</button></form></div>';
+ if(route[1]==='projects')return mcProjectList();
+ if(route[1]==='tasks'||route[1]==='mine')return mcAllTasks(route[1]==='mine');
+ if(route[1]==='project'){
+  const project=workspaceProjects.find(p=>p.slug===route[2]);
+  return project?mcProjectDetail(project):mcTop('Проект недоступен')+'<p class="muted">Проект не найден или находится в архиве.</p><a class="btn quiet" href="#/team/projects">Вернуться к проектам</a>';
+ }
+ const profile=route[1]==='me';
  const leads=workspaceProjects.filter(isLead);
  const myProjects=workspaceProjects.filter(p=>isLead(p)||projectRoles[p.slug]?.members.includes(person)||tasks.some(t=>t.project===p.slug&&t.owner===person));
- const active=id=>tasks.filter(t=>t.project===id&&(t.state===1||t.state===2)).map(taskTile).join('')||'<small>Активных задач нет</small>';
- const navigation='<div class="topline"><h1>'+heading+'</h1><button class="quiet" data-action="logout">Выйти</button></div><p>'+escapeHtml(crew[person])+'</p><div class="toolbar"><a class="btn quiet" href="#/team/me">Мой кабинет</a><a class="btn quiet" href="#/team">Все проекты</a><a class="btn quiet" href="#/team/mine">Мои задачи</a>'+(leads.length?'<a class="btn" href="./licenses.html">Лицензии</a>':'')+'<a class="btn quiet" href="../#/">Главная сайта</a>'+
- (project||mine?'<button data-action="new">Новая задача</button>':'<button data-action="new-project">Добавить проект</button>')+'</div>';
+ const navigation=mcTop('Мой кабинет','Личные проекты и задачи');
  if(profile){
   const ownTasks=tasks.filter(t=>t.owner===person);
   return navigation+'<section class="card"><h2>'+escapeHtml(crew[person])+'</h2><p>'+ (memberRole==='owner'?'Владелец NODEFORA':'Разработчик NODEFORA')+'</p><div class="toolbar"><span class="tag">Мои проекты: '+myProjects.length+'</span><span class="tag">Ведущий: '+leads.length+'</span><span class="tag">Активные задачи: '+ownTasks.filter(t=>t.state!==3).length+'</span></div></section><h2>Мои проекты</h2><div class="grid overview-grid">'+(myProjects.map(p=>'<article class="card"><h3>'+escapeHtml(p.name)+'</h3><p class="tag">'+(isLead(p)?'Ведущий разработчик':'Участник')+'</p><div class="toolbar"><a class="btn quiet" href="#/team/project/'+encodeURIComponent(p.slug)+'">Проект</a>'+(isLead(p)?'<a class="btn" href="./licenses.html?project='+encodeURIComponent(p.slug)+'">Лицензии</a>':'')+'</div></article>').join('')||'<p>Пока нет назначенных проектов.</p>')+'</div><h2>Мои задачи</h2>'+ (ownTasks.map(taskTile).join('')||'<p class="muted">Нет назначенных задач.</p>')+'<h2>Релизы моих проектов</h2>'+(noteRows(allNotes().filter(n=>myProjects.some(p=>p.slug===n[0])))||'<p class="muted">Релизов пока нет.</p>');
  }
- if(!project&&!mine)return navigation+'<h2>Все проекты</h2><div class="grid overview-grid">'+workspaceProjects.map(p=>
- '<section class="card"><h3><a href="#/team/project/'+p.slug+'">'+escapeHtml(p.name)+'</a> <span data-unread-project="'+p.slug+'"></span></h3>'+(p.description?'<p class="project-summary">'+escapeHtml(projectSummary(p.description))+'</p>':'')+projectTeam(p.slug)+'<h4>Активные задачи</h4>'+active(p.slug)+'<a class="btn quiet" href="#/team/project/'+p.slug+'">Открыть проект</a></section>').join('')+'</div>';
- const boardHtml='<div class="board">'+states.map((state,i)=>'<section class="column"><h3>'+state+'</h3>'+board.filter(t=>t.state===i).map(taskTile).join('')+'</section>').join('')+'</div>';
- return navigation+(project?
- '<p style="white-space:pre-wrap">'+escapeHtml(project.description)+'</p>'+projectTeam(project.slug,true)+
- (isLead(project)?'<a class="btn" href="./licenses.html?project='+encodeURIComponent(project.slug)+'">Управление лицензиями</a>':'')+
- (memberRole==='owner'?'<div class="toolbar"><fieldset id="assign-lead"><legend>Ведущие разработчики</legend>'+activeMembers.map(m=>'<label><span><input type="checkbox" value="'+escapeHtml(m.user_id)+'" '+(leadIds(project).includes(m.user_id)?'checked':'')+'> '+escapeHtml(m.display_name)+'</span></label>').join('')+'</fieldset><button data-action="assign-lead" data-project="'+escapeHtml(project.slug)+'">Назначить</button></div>':'')+
- (isLead(project)?'<div class="toolbar"><button class="quiet" data-action="edit-project" data-project="'+project.slug+'">Настройки проекта</button><button class="quiet" data-action="archive-project" data-project="'+project.slug+'">Удалить проект</button></div>':'')+
- '<h2>Патчноты проекта</h2>'+(noteRows(allNotes().filter(n=>n[0]===project.slug&&n[5]))||'<p class="muted">Патчнотов пока нет.</p>')+
- '<h2>Активные задачи</h2>'+active(project.slug)+'<h2>Доска проекта</h2>'+boardHtml+chatPage():
- '<h2>Мои задачи</h2><label>Проект<select id="project-filter">'+option('','Все проекты',projectFilter)+workProjects.map(id=>option(id,projectName(id),projectFilter)).join('')+'</select></label>'+boardHtml);
+ return mcOverview();
 }
+
 function editProject(project){
  dialog.innerHTML='<form><h2>'+(project?'Настройки проекта':'Добавить проект')+'</h2>'+
  '<label>Название<input name="name" required maxlength="100" value="'+escapeHtml(project?.name)+'"></label>'+
@@ -380,8 +654,12 @@ function developerProjects(name){
 }
 function render(){
  const route=location.hash.split('?')[0].replace(/^#\/?/,'').split('/').filter(Boolean);
+ if(!route.length)route.push('team');
+ if(person&&route[0]==='projects'&&(!route[1]||workProjects.includes(route[1]))){location.hash=route[1]?'/team/project/'+route[1]:'/team/projects';return}
  const links=[['projects','Проекты'],['updates','Обновления'],['plans','Планы'],['developers','Наша команда'],['team','Рабочий кабинет']];
- nav.innerHTML='<a href="../#/" class="brand"><b>N</b>NODEFORA</a>'+links.map(([id,label])=>'<a href="#/'+id+'"'+(route[0]===id?' aria-current="true"':'')+'>'+label+'</a>').join('');
+ document.body.classList.toggle('mission',Boolean(person));
+ document.body.classList.toggle('access',!person&&route[0]==='team');
+ nav.innerHTML=person?mcNav(route):route[0]==='team'?'<a class="brand" href="#/team">'+mcLogo+'<span>NODEFORA<small class="mc-brand-sub">Инженерная платформа</small></span></a><a href="../#/">Главная сайта</a>':'<a href="../#/" class="brand"><b>N</b>NODEFORA</a>'+links.map(([id,label])=>'<a href="#/'+id+'"'+(route[0]===id?' aria-current="true"':'')+'>'+label+'</a>').join('');
  let html;
  switch(route[0]){
  case 'projects':{
@@ -391,10 +669,10 @@ function render(){
  case 'updates':{
   const ids=[...new Set(allNotes().map(n=>n[0]))];
   if(notesFilter&&!ids.includes(notesFilter))notesFilter='';
-  html='<h1>Журнал обновлений</h1><label>Проект<select id="notes-filter">'+option('','Все проекты',notesFilter)+ids.map(id=>option(id,projectName(id)||id,notesFilter)).join('')+'</select></label><div id="notes">'+(noteRows(allNotes().filter(n=>!notesFilter||n[0]===notesFilter))||'<p class="muted">Обновлений пока нет.</p>')+'</div>';break;
+  html=(person?mcTop('Патчноты','Журнал обновлений проектов'):'<h1>Журнал обновлений</h1>')+'<label>Проект<select id="notes-filter">'+option('','Все проекты',notesFilter)+ids.map(id=>option(id,projectName(id)||id,notesFilter)).join('')+'</select></label><div id="notes">'+(noteRows(allNotes().filter(n=>!notesFilter||n[0]===notesFilter))||'<p class="muted">Обновлений пока нет.</p>')+'</div>';break;
  }
  case 'plans':html='<h1>Планы</h1>'+Object.entries(plans).map(([id,description])=>'<article class="row"><h3><a href="#/projects/'+id+'">'+projectName(id)+'</a></h3><p>'+description+'</p></article>').join('');break;
- case 'developers':html='<h1>Наша команда</h1><p>Мы работаем втроём.</p><div class="grid team-grid">'+[...new Set(['Сергей Воробьёв',...publicTeam.map(entry=>entry.display_name)])].map((name,i)=>'<article class="card"><div class="avatar" aria-hidden="true">'+(i===0?'СВ':'●')+'</div><h3>'+escapeHtml(name)+'</h3>'+developerProjects(name)+'</article>').join('')+'</div><h2>Наши проекты</h2><div class="team-projects">'+workProjects.map(id=>'<a class="btn quiet" href="#/projects/'+id+'">'+projectName(id)+'</a>').join('')+'</div>';break;
+ case 'developers':if(person){html=mcTeam();break}html='<h1>Наша команда</h1><p>Мы работаем втроём.</p><div class="grid team-grid">'+[...new Set(['Сергей Воробьёв',...publicTeam.map(entry=>entry.display_name)])].map((name,i)=>'<article class="card"><div class="avatar" aria-hidden="true">'+(i===0?'СВ':'●')+'</div><h3>'+escapeHtml(name)+'</h3>'+developerProjects(name)+'</article>').join('')+'</div><h2>Наши проекты</h2><div class="team-projects">'+workProjects.map(id=>'<a class="btn quiet" href="#/projects/'+id+'">'+projectName(id)+'</a>').join('')+'</div>';break;
  case 'team':html=team(route);break;
  default:html='<section class="hero"><div><h1>Инженерные продукты для реальных задач</h1><p>Телеком, обучение и автоматизация бизнеса.</p><a class="btn" href="#/projects">Смотреть проекты</a></div><aside><h2>Сейчас в разработке</h2>'+projects.slice(0,4).map(([id,name,status])=>'<a href="#/projects/'+id+'">'+name+' · '+status+'</a>').join('')+'</aside></section><h2>Проекты</h2>'+cards(projects.slice(0,4))+'<section class="journal"><h2>Последние обновления</h2>'+allNotes().slice(0,3).map(([id,title])=>'<a href="#/projects/'+id+'">'+escapeHtml(title)+'</a>').join('')+'<a href="#/updates">Весь журнал обновлений</a></section>';
  }
@@ -538,7 +816,7 @@ document.addEventListener('submit',async e=>{
   const {user}=checked(await db.auth.signInWithPassword({email:fields.get('email').trim(),password:fields.get('password')}));
   await refreshWorkspace(user.id);
   try{await refreshPublic()}catch(error){console.error(error)}
-  location.hash='/team/me';
+  location.hash='/team';
   render();
  }catch(error){status.textContent=error.message;button.disabled=false}
 });
@@ -556,3 +834,4 @@ initialize();
 document.addEventListener('scroll',()=>{void markVisibleChat()},true);
 setInterval(()=>{if(!document.hidden&&person){void refreshChat();void refreshUnread()}},5000);
 </script></html>
+
