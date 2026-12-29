@@ -200,6 +200,7 @@ body.mission,body.access{background:radial-gradient(ellipse at 20% 110%,#1b2144 
 <header><nav id="nav"></nav></header><main id="main"></main><footer>NODEFORA v3.5.8 · Сергей Воробьёв</footer>
 <div id="team-inbox"></div><dialog id="editor"></dialog>
 <script src="./vendor/supabase.js"></script>
+<script src="../assets/release-media.js"></script>
 <script>
 'use strict';
 const db=globalThis.supabase?.createClient(
@@ -411,6 +412,7 @@ const noteRows=items=>items.map(note=>{
  return '<article class="row"><a href="'+escapeHtml(href)+'"><h3>'+escapeHtml(title)+'</h3></a>'+
   (metadata.length?'<p class="muted">'+metadata.join(' · ')+'</p>':'')+
   '<p style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHtml(description)+'</p>'+
+  (globalThis.NODEFORA_RELEASE_MEDIA?.patch(patchId,'../assets/screenshots/')??'')+
   (canManagePatch(note)?'<div class="toolbar patch-actions"><button class="quiet" data-action="patch-edit" data-patch="'+escapeHtml(patchId)+'">Редактировать патчнот</button><button class="danger" data-action="patch-delete" data-patch="'+escapeHtml(patchId)+'">Удалить патчнот</button></div>':'')+'</article>';
 }).join('');
 function projectTeam(id, editable=false){
@@ -834,4 +836,5 @@ initialize();
 document.addEventListener('scroll',()=>{void markVisibleChat()},true);
 setInterval(()=>{if(!document.hidden&&person){void refreshChat();void refreshUnread()}},5000);
 </script></html>
+
 
