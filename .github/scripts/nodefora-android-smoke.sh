@@ -1,13 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
 mkdir -p screenshots
+trap 'adb exec-out screencap -p > screenshots/failure.png || true; adb logcat -d -s AndroidRuntime > screenshots/android-runtime.txt || true; adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" > screenshots/activity.txt || true' ERR
+adb shell input keyevent 82 || true
 adb install -r mobile-apk/NODEFORA-Mobile-1.0.0-Owner-Test.apk
+adb shell am force-stop com.google.android.apps.nexuslauncher || true
+adb shell am force-stop com.android.launcher3 || true
 adb shell am start -W -n kz.nodefora.mobile/.MainActivity
 dump() { adb shell uiautomator dump /sdcard/nf-ui.xml >/dev/null && adb exec-out cat /sdcard/nf-ui.xml > screenshots/ui-last.xml; }
 wait_text() {
   local phrase="$1"
   for _ in $(seq 1 12); do
     if dump && grep -Fq "$phrase" screenshots/ui-last.xml; then return 0; fi
+    if grep -Eq "Pixel Launcher isn.t responding|Launcher3 isn.t responding" screenshots/ui-last.xml; then
+      tap_text "Close app" || true
+      adb shell am start -W -n kz.nodefora.mobile/.MainActivity || true
+    fi
     sleep 3
   done
   echo "UI text not observed: $phrase"; return 1

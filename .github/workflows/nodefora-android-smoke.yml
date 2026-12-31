@@ -37,9 +37,9 @@ jobs:
         uses: reactivecircus/android-emulator-runner@69c8581131285561115a2e413eb0037446bdc2d6
         with:
           api-level: 35
-          target: google_apis
+          target: default
           arch: x86_64
-          profile: pixel_6
+          profile: pixel_2
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: bash .github/scripts/nodefora-android-smoke.sh
