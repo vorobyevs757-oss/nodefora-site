@@ -1,0 +1,46 @@
+name: NODEFORA Android
+on:
+  push:
+    branches: [android-mobile]
+    paths: ['android-mobile/**', '.github/workflows/nodefora-android.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android-mobile
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-java@v4.7.1
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4.4.2
+        with:
+          gradle-version: '8.9'
+      - name: Android SDK
+        run: |
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Wrapper and test APK
+        run: |
+          gradle --no-daemon wrapper --gradle-version 8.9
+          ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Verify APK, checksums, source
+        run: |
+          mkdir -p output
+          cp app/build/outputs/apk/debug/app-debug.apk output/NODEFORA-Mobile-1.0.0-Owner-Test.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs output/NODEFORA-Mobile-1.0.0-Owner-Test.apk | tee output/APK-signature.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging output/NODEFORA-Mobile-1.0.0-Owner-Test.apk | head -n 8 | tee output/APK-info.txt
+          (cd output && sha256sum NODEFORA-Mobile-1.0.0-Owner-Test.apk > SHA256SUMS.txt)
+          zip -qr output/NODEFORA-Mobile-1.0.0-Source.zip . -x '.gradle/*' 'app/build/*' 'build/*' 'output/*' 'local.properties' '*.keystore' '*.jks'
+          cp -r app/build/test-results/testDebugUnitTest output/unit-tests
+      - uses: actions/upload-artifact@v4.6.2
+        with:
+          name: NODEFORA-Mobile-1.0.0
+          path: android-mobile/output/
+          if-no-files-found: error
+          retention-days: 14
