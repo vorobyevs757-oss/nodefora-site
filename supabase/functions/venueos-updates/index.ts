@@ -59,6 +59,23 @@ async function verifyObject(c:any){
  finally{reader.releaseLock()}
  if(pos!==c.size||buffer[0]!==80||buffer[1]!==75||buffer[2]!==3||buffer[3]!==4||await digest(buffer)!==c.sha256)fail('ZIP или SHA-256 не совпадает: '+c.component);
 }
+// Delete only exact immutable paths released by a successful DB claim. Never issue bulk prefix deletion.
+async function cleanup(actorId:string,state:any){
+ const queue=(state.cleanup||[]).filter((x:any)=>!x.cleaned_at).slice(0,12);
+ for(const job of queue){
+   try{
+     const claim=await admin(actorId,'cleanup_claim',{path:job.path});
+     if(!claim.path||claim.path!==job.path)continue;
+     if(!/^venueos\/(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})\/(Server|Office|POS)-[a-f0-9]{64}\.zip$/.test(claim.path))throw Error('Invalid cleanup path');
+     // Storage REST DELETE exact object, not a prefix. DB confirms metadata disappearance.
+     try{
+       await fetch(URL+'/storage/v1/object/venueos-updates/'+claim.path,{method:'DELETE',headers:{apikey:SECRET,Authorization:'Bearer '+SECRET},redirect:'error',signal:AbortSignal.timeout(10000)});
+     }catch{ /* leave pending unless DB confirms the object is gone */ }
+     await admin(actorId,'cleanup_result',{path:claim.path});
+   }catch{ /* publication stays committed; retry from release center */ }
+ }
+ try{return await admin(actorId,'list')}catch{return state}
+}
 Deno.serve(async(req:Request)=>{
  try{
  if(req.method==='OPTIONS')return new Response(null,{status:204,headers:cors});
@@ -70,6 +87,7 @@ Deno.serve(async(req:Request)=>{
  try{for(;;){const {done,value}=await reader!.read();if(done)break;if(pos+value.length>buf.length){await reader!.cancel();fail('Каталог слишком большой')}buf.set(value,pos);pos+=value.length}}finally{reader!.releaseLock()}
  let b:any;try{b=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(buf.subarray(0,pos)))}catch{fail('Некорректный JSON')}
  if(b?.action==='list')return reply(initial);
+ if(b?.action==='cleanup')return reply(await cleanup(who,initial));
  if(b?.action==='enroll'){const k=await publicKey(b.pem);return reply(await admin(who,'enroll',{fingerprint:EXPECTED,pem:k.pem}));}
  if(b?.action==='stage'){if(!initial.key)fail('Сначала зарегистрируйте публичный ключ');const parsed=await manifest({manifest:b.manifest,signature:b.signature},initial.key.pem);return reply(await admin(who,'stage',{manifest:b.manifest,signature:b.signature,parsed}));}
  if(b?.action==='withdraw'&&version(b.version))return reply(await admin(who,'withdraw',{version:b.version}));
@@ -77,7 +95,8 @@ Deno.serve(async(req:Request)=>{
  const row=initial.releases.find((r:any)=>r.version===b.version&&r.state==='draft');if(!row||!initial.key)fail('Черновик не найден');
  const parsed=await manifest({manifest:row.manifest,signature:row.signature},initial.key.pem);
  for(const c of parsed.components)await verifyObject(c);
- return reply(await admin(who,'publish',{version:b.version,manifest:row.manifest,signature:row.signature}));
+ const published=await admin(who,'publish',{version:b.version,manifest:row.manifest,signature:row.signature});
+ return reply(await cleanup(who,published));
  }
  fail('Неизвестная операция');
  }catch(e){if(e instanceof Forbidden)return reply({error:'Доступ только ведущему VENUEOS'},403);if(e instanceof Invalid)return reply({error:e.message},400);return reply({error:'Временная ошибка сервиса'},503)}
