@@ -32,8 +32,8 @@ internal class AppViewModel(app:Application):AndroidViewModel(app) {
  init {
   if(api.hasSession()) refresh(true) else initialized=true
  }
- fun setDark(value:Boolean){dark=value;Services.prefs(getApplication()).edit().putBoolean("dark",value).apply()}
- fun setNotices(value:Boolean){notices=value;Notices.configure(getApplication(),value&&workspace?.me!=null)}
+ fun updateTheme(value:Boolean){dark=value;Services.prefs(getApplication()).edit().putBoolean("dark",value).apply()}
+ fun updateNotices(value:Boolean){notices=value;Notices.configure(getApplication(),value&&workspace?.me!=null)}
  fun dismissMessage(){error=null;info=null}
  private fun describe(t:Throwable)=when(t){is LoginRequired,is MemberRequired,is ApiFailure,is DataSaved->t.message.orEmpty();is IOException->"Нет связи с сервером. Проверьте интернет и повторите.";is IllegalArgumentException,is java.time.DateTimeException->"Проверьте введённые данные.";else->"Не удалось выполнить запрос. Повторите."}
  private fun onError(t:Throwable){error=describe(t);if(t is LoginRequired||t is MemberRequired){generation++;workspace=null;guest=false;messages=emptyList();chatProject=null;taskComments=emptyList();Notices.cancel(getApplication())}}

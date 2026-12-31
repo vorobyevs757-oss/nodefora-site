@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -57,7 +58,7 @@ private val LightColors=lightColorScheme(primary=SoftBlue,secondary=Color(0xFF00
  surface=Color.White,surfaceVariant=Color(0xFFE4EAF4),onBackground=Color(0xFF15253A),onSurface=Color(0xFF142239),onSurfaceVariant=Color(0xFF485A74))
 class MainActivity:ComponentActivity() {
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);enableEdgeToEdge()
-  setContent{val vm:AppViewModel=viewModel();MaterialTheme(colorScheme=if(vm.dark)DarkColors else LightColors){Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){Nodefora(vm)}}}
+  setContent{val vm:AppViewModel=viewModel();SideEffect{WindowCompat.getInsetsController(window,window.decorView).isAppearanceLightStatusBars=!vm.dark;WindowCompat.getInsetsController(window,window.decorView).isAppearanceLightNavigationBars=!vm.dark};MaterialTheme(colorScheme=if(vm.dark)DarkColors else LightColors){Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){Nodefora(vm)}}}
  }
 }
 private enum class Screen(val title:String,val icon:ImageVector){HOME("Главная",Icons.Default.Home),PROJECTS("Проекты",Icons.Default.List),CHAT("Чаты",Icons.Default.Email),CABINET("Кабинет",Icons.Default.DateRange),PROFILE("Профиль",Icons.Default.Person)}
@@ -125,7 +126,7 @@ private enum class Screen(val title:String,val icon:ImageVector){HOME("Глав�
   Button(onClick={val p=pass;pass="";vm.login(email,p)},enabled=!vm.loading&&email.isNotBlank()&&pass.isNotBlank(),modifier=Modifier.fillMaxWidth().height(54.dp),shape=RoundedCornerShape(14.dp)){if(vm.loading)CircularProgressIndicator(Modifier.size(24.dp),strokeWidth=2.dp,color=MaterialTheme.colorScheme.onPrimary)else Text("Войти в NODEFORA",fontWeight=FontWeight.Bold)}
   TextButton(onClick={vm.publicMode()},enabled=!vm.loading,modifier=Modifier.fillMaxWidth()){Text("Продолжить как гость")}
   Text("Существующая учётная запись сайта · защищённая сессия",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-  Spacer(Modifier.height(12.dp));Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Тёмная тема");Spacer(Modifier.weight(1f));Switch(vm.dark,vm::setDark)}
+  Spacer(Modifier.height(12.dp));Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Тёмная тема");Spacer(Modifier.weight(1f));Switch(vm.dark,vm::updateTheme)}
   Text("NODEFORA Mobile · 1.0.0",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
  }
 }
@@ -277,7 +278,7 @@ private enum class Screen(val title:String,val icon:ImageVector){HOME("Глав�
 }
 @Composable private fun ProfileScreen(w:Workspace,vm:AppViewModel){
  val context=LocalContext.current;var edit by remember{mutableStateOf(false)};var confirmLogout by remember{mutableStateOf(false)}
- val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->vm.setNotices(granted)}
+ val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->vm.updateNotices(granted)}
  ScrollPage{
   Section("Профиль","Настройки приложения")
   if(w.me!=null){Block{
@@ -285,8 +286,8 @@ private enum class Screen(val title:String,val icon:ImageVector){HOME("Глав�
    Text(w.profile?.bio?.ifBlank{"О себе ещё ничего не добавлено."}?:"О себе ещё нет информации.")
    OutlinedButton(onClick={edit=true}){Text("Редактировать профиль")}
   }}else Block{Text("Гостевой режим",fontWeight=FontWeight.Bold);Text("Рабочие задачи и чаты доступны после входа.");Button(onClick=vm::closeGuest){Text("Войти в кабинет")}}
-  Block{Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("Тёмная тема",fontWeight=FontWeight.Bold);Text("Внешний вид приложения",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)};Switch(vm.dark,vm::setDark)}}
-  if(w.me!=null)Block{Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("Уведомления",fontWeight=FontWeight.Bold);Text("Проверка новых сообщений примерно каждые 15 минут, зависит от Android.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)};Switch(vm.notices,{value->if(value&&Build.VERSION.SDK_INT>=33&&ContextCompat.checkSelfPermission(context,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)permission.launch(Manifest.permission.POST_NOTIFICATIONS)else vm.setNotices(value)})}}
+  Block{Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("Тёмная тема",fontWeight=FontWeight.Bold);Text("Внешний вид приложения",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)};Switch(vm.dark,vm::updateTheme)}}
+  if(w.me!=null)Block{Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("Уведомления",fontWeight=FontWeight.Bold);Text("Проверка новых сообщений примерно каждые 15 минут, зависит от Android.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)};Switch(vm.notices,{value->if(value&&Build.VERSION.SDK_INT>=33&&ContextCompat.checkSelfPermission(context,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)permission.launch(Manifest.permission.POST_NOTIFICATIONS)else vm.updateNotices(value)})}}
   Block{Text("NODEFORA Mobile 1.0.0",fontWeight=FontWeight.Bold);Text("Нативное приложение команды NODEFORA. Данные синхронизируются с рабочим сайтом.");TextButton(onClick={context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://nodefora.pages.dev/")))}){Text("Официальный сайт")}}
   if(w.me!=null)OutlinedButton(onClick={confirmLogout=true},modifier=Modifier.fillMaxWidth()){Text("Выйти из аккаунта",color=MaterialTheme.colorScheme.error)}
  }

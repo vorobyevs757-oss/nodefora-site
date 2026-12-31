@@ -128,6 +128,7 @@ internal class NodeforaApi(private val transport:Transport,private val store:Ses
  @Synchronized fun login(email:String,password:String):Workspace {
   require(email.isNotBlank()&&password.isNotBlank())
   val r=transport.execute("POST","/auth/v1/token?grant_type=password",null,json("email" to email.trim(),"password" to password))
+  if(r.code==400||r.code==401)throw ApiFailure(401,"Неверный email или пароль.")
   val s=Session.fromAuth(JSONObject(ok(r)),clock());set(s)
   return workspace(true)
  }

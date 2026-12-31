@@ -39,7 +39,7 @@ jobs:
           mkdir -p output
           cp app/build/outputs/apk/debug/app-debug.apk output/NODEFORA-Mobile-1.0.0-Owner-Test.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs output/NODEFORA-Mobile-1.0.0-Owner-Test.apk | tee output/APK-signature.txt
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging output/NODEFORA-Mobile-1.0.0-Owner-Test.apk | head -n 8 | tee output/APK-info.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging output/NODEFORA-Mobile-1.0.0-Owner-Test.apk | sed -n '1,8p' | tee output/APK-info.txt
           (cd output && sha256sum NODEFORA-Mobile-1.0.0-Owner-Test.apk > SHA256SUMS.txt)
           zip -qr output/NODEFORA-Mobile-1.0.0-Source.zip . -x '.gradle/*' 'app/build/*' 'build/*' 'output/*' 'local.properties' '*.keystore' '*.jks'
           cp -r app/build/test-results/testDebugUnitTest output/unit-tests
